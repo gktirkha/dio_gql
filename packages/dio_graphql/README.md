@@ -88,7 +88,7 @@ dart run build_runner build
 - `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`, `@SendProgress`,
   `@ReceiveProgress`.
 
-Guides: [cookbook](../../docs/cookbook.md),
-[migrating from retrofit](../../docs/migrating-from-retrofit.md).
+Guides: [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md),
+[migrating from retrofit](https://github.com/gktirkha/dio_gql/blob/master/docs/migrating-from-retrofit.md).
 
-See the [example](../../example) and the [ROADMAP](../../ROADMAP.md).
+See the [example](https://github.com/gktirkha/dio_gql/tree/master/example) and the [ROADMAP](https://github.com/gktirkha/dio_gql/blob/master/ROADMAP.md).

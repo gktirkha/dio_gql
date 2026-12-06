@@ -1,6 +1,6 @@
 # dio_graphql_generator
 
-`build_runner` code generator for [dio_graphql](../dio_graphql).
+`build_runner` code generator for [dio_graphql](https://github.com/gktirkha/dio_gql/tree/master/packages/dio_graphql).
 
 ```yaml
 dependencies:

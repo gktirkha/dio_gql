@@ -7,8 +7,8 @@ Write models, annotate an API class, and get generated GraphQL operations and Di
 
 | Package | Description |
 |---|---|
-| [`dio_graphql`](packages/dio_graphql) | Runtime and annotations |
-| [`dio_graphql_generator`](packages/dio_graphql_generator) | `build_runner` code generator |
+| [`dio_graphql`](https://github.com/gktirkha/dio_gql/tree/master/packages/dio_graphql) | Runtime and annotations |
+| [`dio_graphql_generator`](https://github.com/gktirkha/dio_gql/tree/master/packages/dio_graphql_generator) | `build_runner` code generator |
 
 ## Development
 
@@ -23,4 +23,4 @@ melos run check                  # format:check + analyze + test
 melos run generate               # build_runner where used
 ```
 
-See [ROADMAP.md](ROADMAP.md) for planned features.
+See [ROADMAP.md](https://github.com/gktirkha/dio_gql/blob/master/ROADMAP.md) for planned features.
