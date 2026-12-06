@@ -84,6 +84,10 @@ dart run build_runner build
   sent with the GraphQL multipart request spec.
 - **Hand-written documents** when you need them: `@Query.document('...')` or
   `@Query.file('lib/graphql/search.graphql')`.
+- **Any server's key names:** `GqlKeys` renames `query`, `variables`,
+  `data`, `errors` and the rest, per API or per operation.
+- **GET for queries:** `queryMethod: GqlMethod.get` on the API or
+  `method: GqlMethod.get` on a query puts it in the URL, for HTTP caching.
 - **Your Dio, your interceptors:** nothing is added to Dio.
   `RequestOptions.extra` carries `GqlExtra.operationName`,
   `GqlExtra.operationType` and `GqlExtra.hasUploads`, and

@@ -190,6 +190,141 @@ void main() {
     });
   });
 
+  group('GET', () {
+    Future<GqlRawResult> get({
+      String operationType = 'query',
+      Map<String, dynamic> variables = const {},
+      GqlKeys keys = const GqlKeys(),
+      bool preflight = true,
+    }) => GqlRuntime.execute(
+      dio,
+      baseUrl: null,
+      document: 'query GetUser { user { id } }',
+      operationName: 'GetUser',
+      operationType: operationType,
+      variables: variables,
+      keys: keys,
+      uploadPreflightHeader: preflight,
+      method: GqlMethod.get,
+    );
+
+    test('sends the query in the URL without a body', () async {
+      final r = await get(variables: {'id': '1'});
+      final req = adapter.requests.single;
+      expect(req.method, 'GET');
+      expect(req.uri.path, '/graphql');
+      expect(req.uri.queryParameters, {
+        'query': 'query GetUser { user { id } }',
+        'operationName': 'GetUser',
+        'variables': '{"id":"1"}',
+      });
+      expect(adapter.bodies.single, isEmpty);
+      expect(req.headers['Apollo-Require-Preflight'], 'true');
+      expect(r.unwrap('user', (j) => j, nullable: false), {'id': '1'});
+    });
+
+    test('leaves out empty variables and uses custom keys', () async {
+      await get(
+        keys: const GqlKeys(query: 'q', operationName: 'op'),
+      );
+      expect(adapter.requests.single.uri.queryParameters, {
+        'q': 'query GetUser { user { id } }',
+        'op': 'GetUser',
+      });
+    });
+
+    test('preflight header can be turned off', () async {
+      await get(preflight: false);
+      expect(
+        adapter.requests.single.headers.containsKey('Apollo-Require-Preflight'),
+        isFalse,
+      );
+    });
+
+    test('rejects mutations and uploads', () {
+      expect(() => get(operationType: 'mutation'), throwsArgumentError);
+      expect(
+        () => get(
+          variables: {
+            'file': GqlUpload.fromBytes([1], filename: 'a'),
+          },
+        ),
+        throwsArgumentError,
+      );
+      expect(adapter.requests, isEmpty);
+    });
+  });
+
+  group('custom keys', () {
+    const keys = GqlKeys(
+      query: 'q',
+      operationName: 'op',
+      variables: 'vars',
+      data: 'result',
+      errors: 'problems',
+      extensions: 'meta',
+    );
+
+    Future<GqlRawResult> runWith(Map<String, dynamic> variables) =>
+        GqlRuntime.execute(
+          dio,
+          baseUrl: null,
+          document: 'query GetUser { user { id } }',
+          operationName: 'GetUser',
+          operationType: 'query',
+          variables: variables,
+          keys: keys,
+        );
+
+    test('name the request and read the response', () async {
+      adapter.body = {
+        'result': {
+          'user': {'id': '7'},
+        },
+        'problems': [
+          {'message': 'partial'},
+        ],
+        'meta': {'cost': 1},
+      };
+      final r = await runWith({'id': '7'});
+      expect(jsonDecode(adapter.bodies.single), {
+        'q': 'query GetUser { user { id } }',
+        'op': 'GetUser',
+        'vars': {'id': '7'},
+      });
+      expect(r.data, {
+        'user': {'id': '7'},
+      });
+      expect(r.errors.single.message, 'partial');
+      expect(r.extensions, {'cost': 1});
+    });
+
+    test('name multipart map paths after the variables key', () async {
+      await runWith({
+        'file': GqlUpload.fromBytes([1], filename: 'a.png'),
+      });
+      final body = adapter.bodies.single;
+      final map = RegExp(r'name="map"\r\n\r\n(.*?)\r\n').firstMatch(body)!;
+      expect(jsonDecode(map.group(1)!), {
+        '0': ['vars.file'],
+      });
+      expect(body, contains('"vars":{"file":null}'));
+    });
+
+    test('read errors from a non-2xx body', () async {
+      adapter
+        ..status = 400
+        ..body = {
+          'problems': [
+            {'message': 'bad'},
+          ],
+        };
+      final r = await runWith({});
+      expect(r.errors.single.message, 'bad');
+      expect(r.dioException, isNotNull);
+    });
+  });
+
   group('uploads', () {
     test('sends multipart per spec with preflight header', () async {
       final file = GqlUpload.fromBytes([1, 2, 3], filename: 'a.png');

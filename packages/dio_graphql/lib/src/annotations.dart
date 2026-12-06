@@ -1,3 +1,6 @@
+import 'keys.dart';
+import 'method.dart';
+
 /// Marks an abstract class as a GraphQL API definition.
 ///
 /// `dio_graphql_generator` generates the implementation:
@@ -16,20 +19,42 @@
 /// factory, then [baseUrl], then `dio.options.baseUrl`.
 class GraphQLApi {
   /// Creates a [GraphQLApi] annotation.
-  const GraphQLApi({this.baseUrl, this.uploadPreflightHeader = true});
+  const GraphQLApi({
+    this.baseUrl,
+    this.uploadPreflightHeader = true,
+    this.keys,
+    this.queryMethod,
+  });
 
   /// The GraphQL endpoint.
   final String? baseUrl;
 
   /// Whether to send `Apollo-Require-Preflight: true` with multipart
-  /// (file upload) requests. Apollo Server's CSRF protection rejects
-  /// multipart requests without it; other servers ignore it.
+  /// (file upload) and GET requests. Apollo Server's CSRF protection
+  /// rejects those requests without it; other servers ignore it.
   final bool uploadPreflightHeader;
+
+  /// Request and response key names for every operation, for servers that
+  /// do not use the spec's `query`, `variables`, `data`, `errors` and so on.
+  /// An operation's own `keys` win.
+  final GqlKeys? keys;
+
+  /// HTTP method for every query: [GqlMethod.post] (the default) or
+  /// [GqlMethod.get], which sends the query in the URL so caches and CDNs
+  /// can store it. A query's own `method` wins. Mutations, subscriptions and
+  /// queries with file uploads always use POST.
+  final GqlMethod? queryMethod;
 }
 
 /// Base class for [Query] and [Mutation].
 abstract class GraphQLOperation {
-  const GraphQLOperation._(this.field, {this.name, this.document, this.file});
+  const GraphQLOperation._(
+    this.field, {
+    this.name,
+    this.document,
+    this.file,
+    this.keys,
+  });
 
   /// The root field to select, and to unwrap from `data`.
   ///
@@ -48,6 +73,10 @@ abstract class GraphQLOperation {
   /// Path of a `.graphql` file, relative to the package root, holding a
   /// hand-written document.
   final String? file;
+
+  /// Request and response key names for this operation. Overrides
+  /// `@GraphQLApi(keys:)`; defaults to the spec's names.
+  final GqlKeys? keys;
 }
 
 /// A GraphQL query.
@@ -56,29 +85,49 @@ abstract class GraphQLOperation {
 /// type. Use [Query.document] or [Query.file] for a hand-written query.
 class Query extends GraphQLOperation {
   /// Generates a query selecting the root [field].
-  const Query(String super.field, {super.name}) : super._();
+  const Query(String super.field, {super.name, super.keys, this.method})
+    : super._();
 
   /// Uses a hand-written [document].
-  const Query.document(String document, {String? field, String? name})
-    : super._(field, name: name, document: document);
+  const Query.document(
+    String document, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+    this.method,
+  }) : super._(field, name: name, document: document, keys: keys);
 
   /// Uses the document in [file] (relative to the package root).
-  const Query.file(String file, {String? field, String? name})
-    : super._(field, name: name, file: file);
+  const Query.file(
+    String file, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+    this.method,
+  }) : super._(field, name: name, file: file, keys: keys);
+
+  /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)`;
+  /// defaults to [GqlMethod.post]. [GqlMethod.get] sends the query in the
+  /// URL and cannot be used with file uploads.
+  final GqlMethod? method;
 }
 
 /// A GraphQL mutation. See [Query] for the options.
 class Mutation extends GraphQLOperation {
   /// Generates a mutation selecting the root [field].
-  const Mutation(String super.field, {super.name}) : super._();
+  const Mutation(String super.field, {super.name, super.keys}) : super._();
 
   /// Uses a hand-written [document].
-  const Mutation.document(String document, {String? field, String? name})
-    : super._(field, name: name, document: document);
+  const Mutation.document(
+    String document, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+  }) : super._(field, name: name, document: document, keys: keys);
 
   /// Uses the document in [file] (relative to the package root).
-  const Mutation.file(String file, {String? field, String? name})
-    : super._(field, name: name, file: file);
+  const Mutation.file(String file, {String? field, String? name, GqlKeys? keys})
+    : super._(field, name: name, file: file, keys: keys);
 }
 
 /// A GraphQL subscription. The method must return a `Stream`.
@@ -87,15 +136,23 @@ class Mutation extends GraphQLOperation {
 /// factory, not Dio.
 class Subscription extends GraphQLOperation {
   /// Generates a subscription selecting the root [field].
-  const Subscription(String super.field, {super.name}) : super._();
+  const Subscription(String super.field, {super.name, super.keys}) : super._();
 
   /// Uses a hand-written [document].
-  const Subscription.document(String document, {String? field, String? name})
-    : super._(field, name: name, document: document);
+  const Subscription.document(
+    String document, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+  }) : super._(field, name: name, document: document, keys: keys);
 
   /// Uses the document in [file] (relative to the package root).
-  const Subscription.file(String file, {String? field, String? name})
-    : super._(field, name: name, file: file);
+  const Subscription.file(
+    String file, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+  }) : super._(field, name: name, file: file, keys: keys);
 }
 
 /// Customizes how a method parameter becomes a GraphQL variable.

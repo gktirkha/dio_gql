@@ -4,6 +4,8 @@ import 'package:dio/dio.dart';
 
 import 'graphql_error.dart';
 import 'gql_response.dart';
+import 'keys.dart';
+import 'method.dart';
 import 'multipart.dart';
 import 'subscriptions.dart';
 
@@ -30,15 +32,17 @@ class GqlRawResult {
     this.dioException,
   });
 
-  /// Decodes a GraphQL result object (`data`, `errors`, `extensions`).
+  /// Decodes a GraphQL result object (`data`, `errors`, `extensions`, or
+  /// the names in [keys]).
   factory GqlRawResult.fromJson(
     Map<String, dynamic> body, {
     Response<dynamic>? response,
     DioException? dioException,
+    GqlKeys keys = const GqlKeys(),
   }) => GqlRawResult(
-    data: (body['data'] as Map?)?.cast<String, dynamic>(),
-    errors: parseErrors(body['errors']),
-    extensions: (body['extensions'] as Map?)?.cast<String, dynamic>(),
+    data: (body[keys.data] as Map?)?.cast<String, dynamic>(),
+    errors: parseErrors(body[keys.errors]),
+    extensions: (body[keys.extensions] as Map?)?.cast<String, dynamic>(),
     response: response,
     dioException: dioException,
   );
@@ -111,6 +115,9 @@ class GqlRawResult {
 /// Runs GraphQL operations over Dio. Called by generated code.
 abstract final class GqlRuntime {
   /// Sends one operation through [dio] and decodes the response.
+  ///
+  /// With [GqlMethod.get], a query goes in the URL instead of the body; it
+  /// cannot be a mutation or send file uploads.
   static Future<GqlRawResult> execute(
     Dio dio, {
     required String? baseUrl,
@@ -124,17 +131,28 @@ abstract final class GqlRuntime {
     ProgressCallback? onSendProgress,
     ProgressCallback? onReceiveProgress,
     bool uploadPreflightHeader = true,
+    GqlKeys keys = const GqlKeys(),
+    GqlMethod method = GqlMethod.post,
   }) async {
-    final extracted = extractUploads(variables);
+    final extracted = extractUploads(variables, root: keys.variables);
     final hasUploads = extracted.files.isNotEmpty;
-    final payload = <String, dynamic>{
-      'query': document,
-      'operationName': ?operationName,
-      'variables': extracted.variables,
-    };
+    final isGet = method == GqlMethod.get;
+    if (isGet && operationType != 'query') {
+      throw ArgumentError('Only queries can be sent with GET.');
+    }
+    if (isGet && hasUploads) {
+      throw ArgumentError('GET requests cannot send file uploads.');
+    }
+    final payload = keys.request(
+      document: document,
+      operationName: operationName,
+      variables: extracted.variables,
+    );
 
     final requestHeaders = <String, dynamic>{...?headers};
-    if (hasUploads &&
+    // Apollo's CSRF protection rejects multipart and GET requests without a
+    // header that forces a CORS preflight.
+    if ((hasUploads || isGet) &&
         uploadPreflightHeader &&
         !requestHeaders.keys.any(
           (k) => k.toLowerCase() == 'apollo-require-preflight',
@@ -143,9 +161,9 @@ abstract final class GqlRuntime {
     }
 
     final options = Options(
-      method: 'POST',
+      method: isGet ? 'GET' : 'POST',
       headers: requestHeaders,
-      contentType: hasUploads ? null : Headers.jsonContentType,
+      contentType: hasUploads || isGet ? null : Headers.jsonContentType,
       responseType: ResponseType.json,
       extra: {
         ...?extra,
@@ -158,7 +176,19 @@ abstract final class GqlRuntime {
     var requestOptions = options.compose(
       dio.options,
       '',
-      data: hasUploads ? buildMultipartBody(payload, extracted.files) : payload,
+      data: isGet
+          ? null
+          : hasUploads
+          ? buildMultipartBody(payload, extracted.files)
+          : payload,
+      queryParameters: isGet
+          ? {
+              keys.query: document,
+              keys.operationName: ?operationName,
+              if (extracted.variables.isNotEmpty)
+                keys.variables: jsonEncode(extracted.variables),
+            }
+          : null,
       cancelToken: cancelToken,
       onSendProgress: onSendProgress,
       onReceiveProgress: onReceiveProgress,
@@ -169,15 +199,15 @@ abstract final class GqlRuntime {
 
     try {
       final response = await dio.fetch<dynamic>(requestOptions);
-      return _decode(response);
+      return _decode(response, keys: keys);
     } on DioException catch (e) {
       // Servers like Apollo answer 400 with a GraphQL error body for
       // validation errors. Keep those as GraphQL errors.
       final response = e.response;
       if (response != null) {
         final body = asJsonMap(response.data);
-        if (body != null && body['errors'] is List) {
-          return _decode(response, dioException: e);
+        if (body != null && body[keys.errors] is List) {
+          return _decode(response, dioException: e, keys: keys);
         }
       }
       rethrow;
@@ -190,6 +220,7 @@ abstract final class GqlRuntime {
     required String document,
     required String? operationName,
     Map<String, dynamic> variables = const {},
+    GqlKeys keys = const GqlKeys(),
   }) {
     if (transport == null) {
       throw StateError(
@@ -197,7 +228,7 @@ abstract final class GqlRuntime {
         'factory, for example a WebSocketTransport.',
       );
     }
-    final extracted = extractUploads(variables);
+    final extracted = extractUploads(variables, root: keys.variables);
     if (extracted.files.isNotEmpty) {
       throw ArgumentError('Subscriptions cannot send file uploads.');
     }
@@ -206,6 +237,7 @@ abstract final class GqlRuntime {
         document: document,
         operationName: operationName,
         variables: extracted.variables,
+        keys: keys,
       ),
     );
   }
@@ -213,6 +245,7 @@ abstract final class GqlRuntime {
   static GqlRawResult _decode(
     Response<dynamic> response, {
     DioException? dioException,
+    required GqlKeys keys,
   }) {
     final body = asJsonMap(response.data);
     if (body == null) {
@@ -227,6 +260,7 @@ abstract final class GqlRuntime {
       body,
       response: response,
       dioException: dioException,
+      keys: keys,
     );
   }
 

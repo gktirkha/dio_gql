@@ -106,6 +106,42 @@ void main() {
     await server.closedByClient.future;
   });
 
+  test('custom keys name the payload and read results', () async {
+    final t = transport();
+    final events = <GqlRawResult>[];
+    t
+        .subscribe(
+          const GqlRequest(
+            document: 'subscription OnMsg { message { id } }',
+            variables: {'room': 'a'},
+            keys: GqlKeys(query: 'q', variables: 'vars', data: 'result'),
+          ),
+        )
+        .listen(events.add);
+    await pumpEventQueue();
+    final server = servers.single;
+    await server.next();
+    server.send({'type': 'connection_ack'});
+    final subscribe = await server.next();
+    expect(subscribe['payload'], {
+      'q': 'subscription OnMsg { message { id } }',
+      'vars': {'room': 'a'},
+    });
+    server.send({
+      'id': subscribe['id'],
+      'type': 'next',
+      'payload': {
+        'result': {
+          'message': {'id': '1'},
+        },
+      },
+    });
+    await pumpEventQueue();
+    expect(events.single.data, {
+      'message': {'id': '1'},
+    });
+  });
+
   test('legacy protocol uses start / data / stop', () async {
     final t = transport(protocol: GqlWsProtocol.subscriptionsTransportWs);
     final events = <GqlRawResult>[];

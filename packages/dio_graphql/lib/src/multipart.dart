@@ -22,7 +22,10 @@ class ExtractedUploads {
 /// Objects with a `toJson()` method (such as input classes whose nested
 /// objects were not converted, which json_serializable does without
 /// `explicit_to_json`) are converted so uploads inside them are found too.
-ExtractedUploads extractUploads(Map<String, dynamic> variables) {
+ExtractedUploads extractUploads(
+  Map<String, dynamic> variables, {
+  String root = 'variables',
+}) {
   final files = LinkedHashMap<GqlUpload, List<String>>.identity();
 
   Object? walk(Object? value, String path) {
@@ -51,7 +54,7 @@ ExtractedUploads extractUploads(Map<String, dynamic> variables) {
     }
   }
 
-  final cleaned = walk(variables, 'variables')! as Map<String, dynamic>;
+  final cleaned = walk(variables, root)! as Map<String, dynamic>;
   return ExtractedUploads(cleaned, files);
 }
 

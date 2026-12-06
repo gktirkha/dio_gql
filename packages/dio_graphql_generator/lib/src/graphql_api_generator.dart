@@ -65,10 +65,13 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final baseUrl = annotation.peek('baseUrl')?.stringValue;
     final preflight =
         annotation.peek('uploadPreflightHeader')?.boolValue ?? true;
+    final apiKeys = annotation.peek('keys')?.objectValue;
+    final apiGet = _isGet(annotation.peek('queryMethod'));
 
     final plans = <(MethodElement, _Plan)>[
       for (final m in element.methods)
-        if (m.isAbstract && !m.isStatic) (m, await _plan(m, types, buildStep)),
+        if (m.isAbstract && !m.isStatic)
+          (m, await _plan(m, types, buildStep, apiGet: apiGet)),
     ];
     final hasSubscriptions = plans.any((p) => p.$2.opType == 'subscription');
     final nullAware = _supportsNullAwareElements(element.library);
@@ -142,7 +145,14 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         )
         ..methods.addAll([
           for (final (m, plan) in plans)
-            _emitMethod(m, plan, types, preflight, nullAware),
+            _emitMethod(
+              m,
+              plan,
+              types,
+              preflight,
+              nullAware,
+              _keysCode(_operationKeys(m) ?? apiKeys),
+            ),
         ]),
     );
 
@@ -162,8 +172,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
   Future<_Plan> _plan(
     MethodElement m,
     TypeHelper types,
-    BuildStep buildStep,
-  ) async {
+    BuildStep buildStep, {
+    required bool apiGet,
+  }) async {
     final opObject = operationChecker.firstAnnotationOf(m);
     if (opObject == null) {
       throw InvalidGenerationSource(
@@ -293,6 +304,23 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       }
     }
 
+    // GET: the query's own `method`, else `@GraphQLApi(queryMethod:)`.
+    final methodReader = op.peek('method');
+    final isGet =
+        opType == 'query' &&
+        (methodReader == null ? apiGet : _isGet(methodReader));
+    if (isGet) {
+      for (final v in variables) {
+        if (TypeHelper.containsUpload(v.param.type)) {
+          throw InvalidGenerationSource(
+            'GET queries cannot send file uploads. Use '
+            '`method: GqlMethod.post` on this query.',
+            element: v.param,
+          );
+        }
+      }
+    }
+
     final customDocument = op.peek('document')?.stringValue;
     final file = op.peek('file')?.stringValue;
     final opName = op.peek('name')?.stringValue ?? pascalCase(m.name!);
@@ -302,6 +330,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       required String field,
     }) => _Plan(
       opType: opType,
+      isGet: isGet,
       operationName: operationName,
       document: document,
       field: field,
@@ -505,6 +534,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     TypeHelper types,
     bool preflight,
     bool nullAware,
+    String? keys,
   ) {
     final body = StringBuffer();
     final isSubscription = plan.opType == 'subscription';
@@ -540,9 +570,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..writeln('document: ${m.name}Document,')
         ..writeln('operationName: $operationName,')
         ..writeln('variables: _variables,')
+        ..writeln(keys == null ? '' : 'keys: $keys,')
         ..writeln(').map((_result) => $map);');
     } else {
-      _writeHttpCall(body, m, plan, operationName, preflight, nullAware);
+      _writeHttpCall(body, m, plan, operationName, preflight, nullAware, keys);
       switch (plan.kind) {
         case _ResultKind.none:
           body.writeln('_result.ensureNoErrors();');
@@ -590,6 +621,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     String operationName,
     bool preflight,
     bool nullAware,
+    String? keys,
   ) {
     final staticHeaders = _mapLiteral(
       headersChecker.firstAnnotationOf(m)?.getField('value'),
@@ -645,6 +677,8 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       body.writeln('onReceiveProgress: ${plan.onReceive},');
     }
     if (!preflight) body.writeln('uploadPreflightHeader: false,');
+    if (keys != null) body.writeln('keys: $keys,');
+    if (plan.isGet) body.writeln('method: GqlMethod.get,');
     body.writeln(');');
   }
 
@@ -698,6 +732,39 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     );
   }
 
+  /// The default names of `GqlKeys`, from the GraphQL over HTTP spec.
+  static const _defaultKeys = {
+    'query': 'query',
+    'operationName': 'operationName',
+    'variables': 'variables',
+    'data': 'data',
+    'errors': 'errors',
+    'extensions': 'extensions',
+  };
+
+  /// Whether [method], a `GqlMethod` constant, is `GqlMethod.get`.
+  static bool _isGet(ConstantReader? method) =>
+      method?.objectValue.getField('_name')?.toStringValue() == 'get';
+
+  /// The `keys` of [m]'s `@Query` / `@Mutation` / `@Subscription`, if set.
+  static DartObject? _operationKeys(MethodElement m) {
+    final op = operationChecker.firstAnnotationOf(m);
+    return op == null ? null : ConstantReader(op).peek('keys')?.objectValue;
+  }
+
+  /// `const GqlKeys(...)` with the names that differ from the spec, or
+  /// `null` when [keys] is unset or all default.
+  static String? _keysCode(DartObject? keys) {
+    if (keys == null) return null;
+    final args = [
+      for (final MapEntry(key: name, value: fallback) in _defaultKeys.entries)
+        if (keys.getField(name)?.toStringValue() case final v?
+            when v != fallback)
+          '$name: ${_dartString(v)}',
+    ];
+    return args.isEmpty ? null : 'const GqlKeys(${args.join(', ')})';
+  }
+
   static String _dartString(String s) {
     if (!s.contains("'''") && !s.endsWith("'")) {
       return s.contains('\n') ? "r'''$s'''" : _quoted(s);
@@ -730,6 +797,7 @@ class _Variable {
 class _Plan {
   _Plan({
     required this.opType,
+    required this.isGet,
     required this.operationName,
     required this.document,
     required this.field,
@@ -744,6 +812,7 @@ class _Plan {
   });
 
   final String opType;
+  final bool isGet;
   final String? operationName;
   final String document;
   final String field;

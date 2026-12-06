@@ -6,6 +6,7 @@ import 'package:stream_channel/stream_channel.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'graphql_error.dart';
+import 'keys.dart';
 import 'runtime.dart';
 
 /// One GraphQL operation sent over a [SubscriptionTransport].
@@ -15,6 +16,7 @@ class GqlRequest {
     required this.document,
     this.operationName,
     this.variables = const {},
+    this.keys = const GqlKeys(),
   });
 
   /// The GraphQL document.
@@ -26,12 +28,15 @@ class GqlRequest {
   /// JSON-encodable variables.
   final Map<String, dynamic> variables;
 
+  /// Key names for the request payload and the results.
+  final GqlKeys keys;
+
   /// The request payload.
-  Map<String, dynamic> toJson() => {
-    'query': document,
-    'operationName': ?operationName,
-    'variables': variables,
-  };
+  Map<String, dynamic> toJson() => keys.request(
+    document: document,
+    operationName: operationName,
+    variables: variables,
+  );
 }
 
 /// Delivers GraphQL subscription results.
@@ -311,7 +316,9 @@ class WebSocketTransport implements SubscriptionTransport {
       case 'next' || 'data':
         final payload = (msg['payload'] as Map?)?.cast<String, dynamic>();
         if (sub != null && payload != null) {
-          sub.controller.add(GqlRawResult.fromJson(payload));
+          sub.controller.add(
+            GqlRawResult.fromJson(payload, keys: sub.request.keys),
+          );
         }
       case 'error':
         if (sub == null) return;

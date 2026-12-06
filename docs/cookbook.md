@@ -14,6 +14,59 @@ abstract class Api {
 }
 ```
 
+## Servers with other key names
+
+The GraphQL over HTTP spec names the request keys `query`, `operationName`
+and `variables`, and the response keys `data`, `errors` and `extensions`. If
+your server uses other names, say so with `GqlKeys`, for the whole API or
+for one operation (an operation's keys win):
+
+```dart
+@GraphQLApi(keys: GqlKeys(data: 'result', errors: 'problems'))
+abstract class UserApi {
+  factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
+
+  @Query('user')                                     // result / problems
+  Future<User> user(@Arg(type: 'ID!') String id);
+
+  @Mutation('upload', keys: GqlKeys(variables: 'input'))
+  Future<FileInfo> upload(GqlUpload file);           // only this one differs
+}
+```
+
+Only the names you change are passed on; everything else stays as the spec
+says. Multipart uploads use the variables key in their `map` paths, and
+subscriptions send and read their payloads with the same keys.
+
+## Queries over GET
+
+Queries are POSTed by default. To let HTTP caches and CDNs store them, send
+them with GET instead: the document, operation name and JSON-encoded
+variables go in the URL. Set it for every query of an API, or per query (a
+query's own `method` wins):
+
+```dart
+@GraphQLApi(queryMethod: GqlMethod.get)
+abstract class ProductApi {
+  factory ProductApi(Dio dio, {String? baseUrl}) = _ProductApi;
+
+  @Query('products')                                 // GET
+  Future<List<Product>> products({int? first});
+
+  @Query('search', method: GqlMethod.post)           // long input, POST
+  Future<List<Product>> search(String text);
+
+  @Mutation('addProduct')                            // always POST
+  Future<Product> addProduct(ProductInput input);
+}
+```
+
+Mutations and subscriptions never use GET, and a GET query with a
+`GqlUpload` parameter fails the build. GET requests carry
+`Apollo-Require-Preflight: true` for Apollo's CSRF protection; turn it off
+with `@GraphQLApi(uploadPreflightHeader: false)`. Long documents can exceed
+URL limits, so prefer GET for small, cacheable queries.
+
 ## Auth refresh on `UNAUTHENTICATED`
 
 GraphQL servers usually report expired tokens as an error with HTTP 200, so a

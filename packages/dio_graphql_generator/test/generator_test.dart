@@ -531,6 +531,117 @@ abstract class Api {
     });
   });
 
+  group('keys', () {
+    test('API keys apply to every operation; an operation overrides', () async {
+      final r = await generate('''
+@GraphQLApi(keys: GqlKeys(data: 'result', errors: 'problems'))
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl, SubscriptionTransport? subscriptionTransport}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Mutation('tag', keys: GqlKeys(variables: 'input'))
+  Future<Tag> tag(String name);
+
+  @Subscription('tagAdded')
+  Stream<Tag> tagAdded();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      // tags and tagAdded use the API keys; tag uses its own.
+      expect(
+        "keys: const GqlKeys(data: 'result', errors: 'problems'),"
+            .allMatches(out)
+            .length,
+        2,
+      );
+      expect(out, contains("keys: const GqlKeys(variables: 'input'),"));
+    });
+
+    test('spec keys are left out', () async {
+      final r = await generate('''
+@GraphQLApi(keys: GqlKeys())
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags', keys: GqlKeys(data: 'data'))
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, isNot(contains('keys:')));
+    });
+  });
+
+  group('method', () {
+    test('API queryMethod applies to queries; a query overrides', () async {
+      final r = await generate('''
+@GraphQLApi(queryMethod: GqlMethod.get)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('tag', method: GqlMethod.post)
+  Future<Tag> tag(String name);
+
+  @Mutation('addTag')
+  Future<Tag> addTag(String name);
+}
+''');
+      expect(r.errors, isEmpty);
+      // Only `tags`: `tag` overrides, and mutations always POST.
+      expect('method: GqlMethod.get,'.allMatches(r.output!).length, 1);
+    });
+
+    test('a query can use GET on its own', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query.document('query Tags { tags { name } }', method: GqlMethod.get)
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, contains('method: GqlMethod.get,'));
+    });
+
+    test('POST is left out', () async {
+      final r = await generate('''
+@GraphQLApi(queryMethod: GqlMethod.post)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, isNot(contains('method:')));
+    });
+
+    test('GET with an upload fails the build', () async {
+      final r = await generate('''
+@GraphQLApi(queryMethod: GqlMethod.get)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('scan')
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(
+        r.errors.join('\n'),
+        contains('GET queries cannot send file uploads'),
+      );
+    });
+  });
+
   group('build errors', () {
     Future<void> expectError(String api, String message) async {
       final r = await generate(api);

@@ -1,5 +1,10 @@
 ## 1.0.0
 
+* Passes `GqlKeys` from `@GraphQLApi(keys:)` or an operation's `keys:` to
+  each call; an operation's keys win, and spec names are left out.
+* Sends queries with GET from `@GraphQLApi(queryMethod:)` or a query's
+  `method:`; a query's own method wins. GET with a file upload fails the
+  build.
 * Support generic models such as `Page<T>` (json_serializable or freezed
   `genericArgumentFactories`): `fromJson` and `toJson` get a converter per
   type argument.
