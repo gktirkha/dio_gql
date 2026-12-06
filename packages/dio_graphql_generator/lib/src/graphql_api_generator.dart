@@ -145,7 +145,8 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     );
 
     final emitter = DartEmitter(useNullSafetySyntax: true);
-    return '// ignore_for_file: no_leading_underscores_for_local_identifiers\n'
+    return '// ignore_for_file: no_leading_underscores_for_local_identifiers, '
+        'use_null_aware_elements\n'
         '${cls.accept(emitter)}';
   }
 
