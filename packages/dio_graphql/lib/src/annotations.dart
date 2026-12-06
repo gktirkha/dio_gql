@@ -1,5 +1,5 @@
-import 'keys.dart';
-import 'method.dart';
+import 'gql_keys.dart';
+import 'gql_method.dart';
 
 /// Marks an abstract class as a GraphQL API definition.
 ///

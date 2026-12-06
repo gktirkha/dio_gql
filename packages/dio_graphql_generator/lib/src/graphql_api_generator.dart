@@ -11,7 +11,7 @@ import 'checkers.dart';
 import 'document.dart';
 import 'document_parser.dart';
 import 'naming.dart';
-import 'types.dart';
+import 'type_helper.dart';
 
 /// Generates implementations for classes annotated with [GraphQLApi].
 class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {

@@ -4,8 +4,8 @@ import 'package:dio/dio.dart';
 
 import 'graphql_error.dart';
 import 'gql_response.dart';
-import 'keys.dart';
-import 'method.dart';
+import 'gql_keys.dart';
+import 'gql_method.dart';
 import 'multipart.dart';
 import 'subscriptions.dart';
 

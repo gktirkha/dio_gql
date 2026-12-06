@@ -6,8 +6,8 @@ import 'package:stream_channel/stream_channel.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'graphql_error.dart';
-import 'keys.dart';
-import 'runtime.dart';
+import 'gql_keys.dart';
+import 'gql_runtime.dart';
 
 /// One GraphQL operation sent over a [SubscriptionTransport].
 class GqlRequest {
