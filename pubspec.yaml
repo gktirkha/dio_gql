@@ -17,7 +17,6 @@ melos:
 
   command:
     version:
-      # Conventional commits drive versions and changelogs.
       branch: main
       workspaceChangelog: true
       linkToCommits: true
