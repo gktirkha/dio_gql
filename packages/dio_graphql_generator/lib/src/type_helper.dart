@@ -569,6 +569,35 @@ class TypeHelper {
 
   // --- variables ----------------------------------------------------------
 
+  /// The `JsonConverter` annotation on parameter [p], such as
+  /// `@EpochConverter() DateTime since`: the code of the converter and its
+  /// JSON type.
+  static ({String code, DartType json})? converterOf(Element p) {
+    for (final a in p.metadata.annotations) {
+      final type = a.computeConstantValue()?.type;
+      if (type is! InterfaceType) continue;
+      for (final s in type.allSupertypes) {
+        if (!jsonConverterChecker.isExactlyType(s)) continue;
+        final source = a.toSource().substring(1);
+        return (
+          code: source.contains('(') ? 'const $source' : source,
+          json: s.typeArguments[1],
+        );
+      }
+    }
+    return null;
+  }
+
+  /// GraphQL type for parameter [p]: from its `JsonConverter`'s JSON type
+  /// if it has one, else from its Dart type.
+  String parameterType(FormalParameterElement p) {
+    final converter = converterOf(p);
+    if (converter == null) return graphQLType(p.type, p);
+    var type = graphQLType(converter.json, p);
+    if (type.endsWith('!')) type = type.substring(0, type.length - 1);
+    return isNullable(p.type) ? type : '$type!';
+  }
+
   /// GraphQL type for a variable of Dart type [t].
   String graphQLType(DartType t, Element blame) {
     final suffix = isNullable(t) ? '' : '!';

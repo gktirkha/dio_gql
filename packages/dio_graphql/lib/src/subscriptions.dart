@@ -325,6 +325,7 @@ class WebSocketTransport implements SubscriptionTransport {
         final payload = msg['payload'];
         final errors = GqlRawResult.parseErrors(
           payload is List ? payload : [payload],
+          keys: sub.request.keys,
         );
         _finish(sub, GraphQLException(errors));
       case 'complete':

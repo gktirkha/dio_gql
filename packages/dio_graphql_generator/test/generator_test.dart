@@ -560,6 +560,37 @@ abstract class Api {
       expect(out, contains("keys: const GqlKeys(variables: 'input'),"));
     });
 
+    test('the error code key is passed on', () async {
+      final r = await generate('''
+@GraphQLApi(keys: GqlKeys(errorCode: 'type'))
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, contains("keys: const GqlKeys(errorCode: 'type'),"));
+    });
+
+    test('multipart names are passed on', () async {
+      final r = await generate('''
+@GraphQLApi(keys: GqlKeys(map: 'files', filePrefix: r'\$'))
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan')
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains(r"keys: const GqlKeys(map: 'files', filePrefix: '\$'),"),
+      );
+    });
+
     test('spec keys are left out', () async {
       final r = await generate('''
 @GraphQLApi(keys: GqlKeys())
@@ -572,6 +603,72 @@ abstract class Api {
 ''');
       expect(r.errors, isEmpty);
       expect(r.output, isNot(contains('keys:')));
+    });
+  });
+
+  group('preflight headers', () {
+    test(
+      'custom headers are passed on; Apollo\'s default is left out',
+      () async {
+        final custom = await generate('''
+@GraphQLApi(preflightHeaders: {'X-CSRF-Protection': '1'})
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan')
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+        expect(custom.errors, isEmpty);
+        expect(
+          custom.output,
+          contains("preflightHeaders: const {'X-CSRF-Protection': '1'},"),
+        );
+
+        final apollo = await generate('''
+@GraphQLApi(preflightHeaders: {'Apollo-Require-Preflight': 'true'})
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan')
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+        expect(apollo.output, isNot(contains('preflightHeaders')));
+      },
+    );
+  });
+
+  group('parameter converters', () {
+    const converter = '''
+class EpochConverter implements JsonConverter<DateTime, int> {
+  const EpochConverter();
+  @override
+  DateTime fromJson(int json) => DateTime.fromMillisecondsSinceEpoch(json);
+  @override
+  int toJson(DateTime value) => value.millisecondsSinceEpoch;
+}
+
+const epoch = EpochConverter();
+''';
+
+    test('a JsonConverter sets the value and the variable type', () async {
+      final r = await generate('''
+$converter
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags(@EpochConverter() DateTime since, {@epoch DateTime? until});
+}
+''', prefix: "import 'package:json_annotation/json_annotation.dart';\n");
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains(r'query Tags($since: Int!, $until: Int)'));
+      expect(out, contains("'since': const EpochConverter().toJson(since),"));
+      expect(out, contains('epoch.toJson(until)'));
+      expect(out, isNot(contains('toIso8601String')));
     });
   });
 

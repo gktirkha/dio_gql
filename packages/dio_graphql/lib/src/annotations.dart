@@ -22,6 +22,7 @@ class GraphQLApi {
   const GraphQLApi({
     this.baseUrl,
     this.uploadPreflightHeader = true,
+    this.preflightHeaders,
     this.keys,
     this.queryMethod,
   });
@@ -29,10 +30,15 @@ class GraphQLApi {
   /// The GraphQL endpoint.
   final String? baseUrl;
 
-  /// Whether to send `Apollo-Require-Preflight: true` with multipart
-  /// (file upload) and GET requests. Apollo Server's CSRF protection
-  /// rejects those requests without it; other servers ignore it.
+  /// Whether to send [preflightHeaders] with multipart (file upload) and GET
+  /// requests. CSRF protection, such as Apollo Server's, rejects those
+  /// requests without a header that forces a CORS preflight.
   final bool uploadPreflightHeader;
+
+  /// The headers [uploadPreflightHeader] sends. Defaults to
+  /// `{'Apollo-Require-Preflight': 'true'}`; set your server's, such as
+  /// `{'X-CSRF-Protection': '1'}`. A header the call already has is kept.
+  final Map<String, String>? preflightHeaders;
 
   /// Request and response key names for every operation, for servers that
   /// do not use the spec's `query`, `variables`, `data`, `errors` and so on.

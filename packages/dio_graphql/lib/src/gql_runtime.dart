@@ -41,7 +41,7 @@ class GqlRawResult {
     GqlKeys keys = const GqlKeys(),
   }) => GqlRawResult(
     data: (body[keys.data] as Map?)?.cast<String, dynamic>(),
-    errors: parseErrors(body[keys.errors]),
+    errors: parseErrors(body[keys.errors], keys: keys),
     extensions: (body[keys.extensions] as Map?)?.cast<String, dynamic>(),
     response: response,
     dioException: dioException,
@@ -63,10 +63,14 @@ class GqlRawResult {
   /// body: a non-2xx status, or an interceptor of yours that rejected it.
   final DioException? dioException;
 
-  /// Parses an `errors` array.
-  static List<GraphQLError> parseErrors(Object? errors) => [
+  /// Parses an `errors` array, reading codes at [GqlKeys.errorCode].
+  static List<GraphQLError> parseErrors(
+    Object? errors, {
+    GqlKeys keys = const GqlKeys(),
+  }) => [
     for (final e in (errors as List?) ?? const [])
-      if (e is Map) GraphQLError.fromJson(e.cast<String, dynamic>()),
+      if (e is Map)
+        GraphQLError.fromJson(e.cast<String, dynamic>(), keys: keys),
   ];
 
   GraphQLException _exception(List<GraphQLError> errors) => GraphQLException(
@@ -114,6 +118,10 @@ class GqlRawResult {
 
 /// Runs GraphQL operations over Dio. Called by generated code.
 abstract final class GqlRuntime {
+  /// Headers sent with multipart and GET requests unless changed with
+  /// `@GraphQLApi(preflightHeaders:)`: Apollo Server's CSRF header.
+  static const defaultPreflightHeaders = {'Apollo-Require-Preflight': 'true'};
+
   /// Sends one operation through [dio] and decodes the response.
   ///
   /// With [GqlMethod.get], a query goes in the URL instead of the body; it
@@ -131,6 +139,7 @@ abstract final class GqlRuntime {
     ProgressCallback? onSendProgress,
     ProgressCallback? onReceiveProgress,
     bool uploadPreflightHeader = true,
+    Map<String, String> preflightHeaders = defaultPreflightHeaders,
     GqlKeys keys = const GqlKeys(),
     GqlMethod method = GqlMethod.post,
   }) async {
@@ -150,14 +159,15 @@ abstract final class GqlRuntime {
     );
 
     final requestHeaders = <String, dynamic>{...?headers};
-    // Apollo's CSRF protection rejects multipart and GET requests without a
-    // header that forces a CORS preflight.
-    if ((hasUploads || isGet) &&
-        uploadPreflightHeader &&
-        !requestHeaders.keys.any(
-          (k) => k.toLowerCase() == 'apollo-require-preflight',
-        )) {
-      requestHeaders['Apollo-Require-Preflight'] = 'true';
+    // CSRF protection (such as Apollo's) rejects multipart and GET requests
+    // without a header that forces a CORS preflight.
+    if ((hasUploads || isGet) && uploadPreflightHeader) {
+      for (final MapEntry(:key, :value) in preflightHeaders.entries) {
+        final name = key.toLowerCase();
+        if (!requestHeaders.keys.any((k) => k.toLowerCase() == name)) {
+          requestHeaders[key] = value;
+        }
+      }
     }
 
     final options = Options(
@@ -179,7 +189,7 @@ abstract final class GqlRuntime {
       data: isGet
           ? null
           : hasUploads
-          ? buildMultipartBody(payload, extracted.files)
+          ? buildMultipartBody(payload, extracted.files, keys: keys)
           : payload,
       queryParameters: isGet
           ? {

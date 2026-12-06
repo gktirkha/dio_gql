@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:dio/dio.dart';
 
+import 'gql_keys.dart';
 import 'gql_upload.dart';
 
 /// Result of [extractUploads].
@@ -59,21 +60,23 @@ ExtractedUploads extractUploads(
 }
 
 /// Builds a GraphQL multipart request
-/// (https://github.com/jaydenseric/graphql-multipart-request-spec).
+/// (https://github.com/jaydenseric/graphql-multipart-request-spec), with the
+/// field and part names in [keys].
 FormData buildMultipartBody(
   Map<String, dynamic> payload,
-  Map<GqlUpload, List<String>> files,
-) {
+  Map<GqlUpload, List<String>> files, {
+  GqlKeys keys = const GqlKeys(),
+}) {
   final map = <String, List<String>>{};
   final parts = <MapEntry<String, MultipartFile>>[];
   var i = 0;
   for (final e in files.entries) {
-    final key = '${i++}';
+    final key = '${keys.filePrefix}${i++}';
     map[key] = e.value;
     parts.add(MapEntry(key, e.key.toMultipartFile()));
   }
   return FormData()
-    ..fields.add(MapEntry('operations', jsonEncode(payload)))
-    ..fields.add(MapEntry('map', jsonEncode(map)))
+    ..fields.add(MapEntry(keys.operations, jsonEncode(payload)))
+    ..fields.add(MapEntry(keys.map, jsonEncode(map)))
     ..files.addAll(parts);
 }

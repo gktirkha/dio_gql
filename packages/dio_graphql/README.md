@@ -72,7 +72,7 @@ dart run build_runner build
 - **Variables from parameters.** GraphQL types are inferred
   (`String` → `String!`, `int?` → `Int`, `List<Role>` → `[Role!]!`, input
   classes → their name); custom scalars via the `scalars` builder option, or
-  `@Arg(type: 'ID!')`.
+  `@Arg(type: 'ID!')`. A `JsonConverter` on a parameter converts its value.
 - **Results:** `Future<T>` throws `GraphQLException`; `Future<GqlResponse<T>>`
   keeps errors and partial data; `Future<void>` only checks for errors.
 - **Subscriptions:** `@Subscription` → `Stream<T>` over `WebSocketTransport`
@@ -81,11 +81,13 @@ dart run build_runner build
   any other shape, generic ones such as `Connection<T>` included, and
   `Pager<T, K>` to load pages by cursor, offset or page number.
 - **File uploads** with `GqlUpload`, as a parameter or inside input classes,
-  sent with the GraphQL multipart request spec.
+  sent with the GraphQL multipart request spec, with Apollo's CSRF header or
+  your server's (`preflightHeaders`).
 - **Hand-written documents** when you need them: `@Query.document('...')` or
   `@Query.file('lib/graphql/search.graphql')`.
 - **Any server's key names:** `GqlKeys` renames `query`, `variables`,
-  `data`, `errors` and the rest, per API or per operation.
+  `data`, `errors`, the multipart `operations` / `map` fields, file part
+  names and the error code key, per API or per operation.
 - **GET for queries:** `queryMethod: GqlMethod.get` on the API or
   `method: GqlMethod.get` on a query puts it in the URL, for HTTP caching.
 - **Your Dio, your interceptors:** nothing is added to Dio.

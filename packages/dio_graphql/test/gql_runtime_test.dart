@@ -255,6 +255,76 @@ void main() {
     });
   });
 
+  group('preflight headers', () {
+    test('custom headers replace Apollo\'s', () async {
+      await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'mutation Up(\$f: Upload!) { up }',
+        operationName: 'Up',
+        operationType: 'mutation',
+        variables: {
+          'f': GqlUpload.fromBytes([1], filename: 'a'),
+        },
+        preflightHeaders: const {'X-CSRF-Protection': '1'},
+      );
+      final headers = adapter.requests.single.headers;
+      expect(headers['X-CSRF-Protection'], '1');
+      expect(headers.containsKey('Apollo-Require-Preflight'), isFalse);
+    });
+
+    test('a header the call already has is kept', () async {
+      await run(
+        variables: {
+          'f': GqlUpload.fromBytes([1], filename: 'a'),
+        },
+        headers: {'apollo-require-preflight': 'mine'},
+      );
+      final headers = adapter.requests.single.headers;
+      // Dio's header map ignores case: this is the call's own header.
+      expect(headers['Apollo-Require-Preflight'], 'mine');
+    });
+  });
+
+  group('error codes', () {
+    test('read from extensions.code, else the error itself', () {
+      final errors = GqlRawResult.parseErrors([
+        {
+          'message': 'a',
+          'extensions': {'code': 'UNAUTHENTICATED'},
+        },
+        {'message': 'b', 'code': 'BAD_INPUT'},
+      ]);
+      expect(errors.map((e) => e.code), ['UNAUTHENTICATED', 'BAD_INPUT']);
+    });
+
+    test('read at GqlKeys.errorCode', () async {
+      adapter.body = {
+        'errors': [
+          {
+            'message': 'nope',
+            'extensions': {'type': 'FORBIDDEN', 'code': 403},
+          },
+        ],
+      };
+      final r = await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'query Q { q }',
+        operationName: 'Q',
+        operationType: 'query',
+        keys: const GqlKeys(errorCode: 'type'),
+      );
+      expect(r.errors.single.code, 'FORBIDDEN');
+    });
+
+    test('a hand-built error still reads extensions.code', () {
+      const e = GraphQLError(message: 'x', extensions: {'code': 'C'});
+      expect(e.code, 'C');
+      expect(const GraphQLError(message: 'x', code: 'D').code, 'D');
+    });
+  });
+
   group('custom keys', () {
     const keys = GqlKeys(
       query: 'q',
@@ -309,6 +379,32 @@ void main() {
         '0': ['vars.file'],
       });
       expect(body, contains('"vars":{"file":null}'));
+    });
+
+    test('name multipart fields and file parts', () async {
+      final file = GqlUpload.fromBytes([1], filename: 'a.png');
+      await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'mutation Up(\$a: Upload!, \$b: Upload!) { up }',
+        operationName: 'Up',
+        operationType: 'mutation',
+        variables: {
+          'a': file,
+          'b': GqlUpload.fromBytes([2], filename: 'b.png'),
+        },
+        keys: const GqlKeys(operations: 'ops', map: 'files', filePrefix: r'\$'),
+      );
+      final body = adapter.bodies.single;
+      expect(body, contains('name="ops"'));
+      expect(body, isNot(contains('name="operations"')));
+      final map = RegExp(r'name="files"\r\n\r\n(.*?)\r\n').firstMatch(body)!;
+      expect(jsonDecode(map.group(1)!), {
+        r'\$0': ['variables.a'],
+        r'\$1': ['variables.b'],
+      });
+      expect(body, contains(r'name="\$0"; filename="a.png"'));
+      expect(body, contains(r'name="\$1"; filename="b.png"'));
     });
 
     test('read errors from a non-2xx body', () async {

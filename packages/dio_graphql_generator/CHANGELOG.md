@@ -1,3 +1,11 @@
+## Unreleased
+
+* Passes the multipart names of `GqlKeys` (`operations`, `map`,
+  `filePrefix`) and `errorCode` to each call.
+* Passes `@GraphQLApi(preflightHeaders:)` to uploads and GET queries.
+* A `JsonConverter` annotation on a parameter converts its value, and the
+  variable's GraphQL type follows the converter's JSON type.
+
 ## 1.1.0
 
 * Passes `GqlKeys` from `@GraphQLApi(keys:)` or an operation's `keys:` to

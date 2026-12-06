@@ -38,6 +38,20 @@ Only the names you change are passed on; everything else stays as the spec
 says. Multipart uploads use the variables key in their `map` paths, and
 subscriptions send and read their payloads with the same keys.
 
+Uploads follow the
+[multipart request spec](https://github.com/jaydenseric/graphql-multipart-request-spec):
+an `operations` field with the request, a `map` field linking file parts to
+variables, and file parts named `0`, `1`, … Rename those too:
+
+```dart
+@GraphQLApi(keys: GqlKeys(operations: 'ops', map: 'files', filePrefix: r'$'))
+// fields `ops` and `files`; file parts `$0`, `$1`, …
+```
+
+`GraphQLError.code` reads `extensions.code`, then `code` on the error
+itself. If your server puts it elsewhere in `extensions`, set
+`GqlKeys(errorCode: 'type')`.
+
 ## Queries over GET
 
 Queries are POSTed by default. To let HTTP caches and CDNs store them, send
@@ -62,9 +76,8 @@ abstract class ProductApi {
 ```
 
 Mutations and subscriptions never use GET, and a GET query with a
-`GqlUpload` parameter fails the build. GET requests carry
-`Apollo-Require-Preflight: true` for Apollo's CSRF protection; turn it off
-with `@GraphQLApi(uploadPreflightHeader: false)`. Long documents can exceed
+`GqlUpload` parameter fails the build. GET requests carry the preflight
+headers, like uploads do (see [File uploads](#file-uploads)). Long documents can exceed
 URL limits, so prefer GET for small, cacheable queries.
 
 ## Auth refresh on `UNAUTHENTICATED`
@@ -164,6 +177,17 @@ await api.uploadAvatar('u1', await GqlUpload.fromPath(path));
 Uploads also work as fields of freezed / json_serializable input classes,
 including lists. The scalar defaults to `Upload`; change it with the
 `upload_scalar` builder option.
+
+Uploads and GET requests carry `Apollo-Require-Preflight: true`, which
+Apollo Server's CSRF protection needs. Send your server's header instead,
+or none:
+
+```dart
+@GraphQLApi(preflightHeaders: {'X-CSRF-Protection': '1'})
+@GraphQLApi(uploadPreflightHeader: false)
+```
+
+A header you pass to the call yourself is never overwritten.
 
 ## Unions and interfaces
 
@@ -284,6 +308,27 @@ Future<User> user(
   bool withPosts = false,
   @Arg(path: 'posts', name: 'first') int? postLimit, // posts(first: $postLimit)
 });
+```
+
+## Converting parameters
+
+Parameters are converted the way json_serializable converts fields:
+`DateTime` to an ISO 8601 string, `Duration` to microseconds, enums by
+`@JsonValue`, classes by `toJson()`. For another format, put a
+`JsonConverter` on the parameter, as you would on a model field. The
+variable's GraphQL type then follows the converter's JSON type:
+
+```dart
+class EpochConverter implements JsonConverter<DateTime, int> {
+  const EpochConverter();
+  @override
+  DateTime fromJson(int json) => DateTime.fromMillisecondsSinceEpoch(json);
+  @override
+  int toJson(DateTime value) => value.millisecondsSinceEpoch;
+}
+
+@Query('posts')
+Future<List<Post>> posts(@EpochConverter() DateTime since); // $since: Int!
 ```
 
 ## Subscriptions

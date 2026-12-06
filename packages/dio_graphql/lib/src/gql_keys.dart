@@ -1,4 +1,5 @@
-/// Names of the keys in GraphQL request and response bodies.
+/// Names of the keys in GraphQL request and response bodies, and in
+/// multipart (file upload) requests.
 ///
 /// The defaults follow the GraphQL over HTTP spec. Change them for servers
 /// that use other names, per API with `@GraphQLApi(keys: ...)`, per instance
@@ -18,6 +19,10 @@ class GqlKeys {
     this.data = 'data',
     this.errors = 'errors',
     this.extensions = 'extensions',
+    this.operations = 'operations',
+    this.map = 'map',
+    this.filePrefix = '',
+    this.errorCode = 'code',
   });
 
   /// Request key holding the document. Spec: `query`.
@@ -38,6 +43,20 @@ class GqlKeys {
 
   /// Response key holding server extensions. Spec: `extensions`.
   final String extensions;
+
+  /// Multipart field holding the JSON request body. Spec: `operations`.
+  final String operations;
+
+  /// Multipart field mapping file parts to variable paths. Spec: `map`.
+  final String map;
+
+  /// Key of an error's code, read from the error's `extensions` and then
+  /// from the error itself. Convention: `code` (`extensions.code`).
+  final String errorCode;
+
+  /// Prefix of multipart file part names, which are the prefix and an index:
+  /// `0`, `1`, … by default (spec), `$0`, `$1`, … with `filePrefix: r'$'`.
+  final String filePrefix;
 
   /// The request body for one operation.
   Map<String, dynamic> request({

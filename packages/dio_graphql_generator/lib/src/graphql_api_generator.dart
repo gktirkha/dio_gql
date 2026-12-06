@@ -65,6 +65,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final baseUrl = annotation.peek('baseUrl')?.stringValue;
     final preflight =
         annotation.peek('uploadPreflightHeader')?.boolValue ?? true;
+    final preflightHeaders = _preflightHeadersCode(
+      annotation.peek('preflightHeaders')?.objectValue,
+    );
     final apiKeys = annotation.peek('keys')?.objectValue;
     final apiGet = _isGet(annotation.peek('queryMethod'));
 
@@ -150,6 +153,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               plan,
               types,
               preflight,
+              preflightHeaders,
               nullAware,
               _keysCode(_operationKeys(m) ?? apiKeys),
             ),
@@ -441,10 +445,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       name: opName,
       variables: [
         for (final v in variables)
-          VariableNode(
-            v.name,
-            v.type ?? types.graphQLType(v.param.type, v.param),
-          ),
+          VariableNode(v.name, v.type ?? types.parameterType(v.param)),
       ],
       root: root,
       fragments: ctx.fragments.values.toList(),
@@ -533,6 +534,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     _Plan plan,
     TypeHelper types,
     bool preflight,
+    String? preflightHeaders,
     bool nullAware,
     String? keys,
   ) {
@@ -543,11 +545,17 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     for (final v in plan.variables) {
       final p = v.param;
       final pname = p.name!;
+      final converter = TypeHelper.converterOf(p);
       if (TypeHelper.isNullable(p.type)) {
-        final value = types.serializeNonNull(p.type, pname);
+        final value = converter != null
+            ? '${converter.code}.toJson($pname)'
+            : types.serializeNonNull(p.type, pname);
         body.writeln(_nullableEntry("'${v.name}'", pname, value, nullAware));
       } else {
-        body.writeln("'${v.name}': ${types.serialize(p.type, pname)},");
+        final value = converter != null
+            ? '${converter.code}.toJson($pname)'
+            : types.serialize(p.type, pname);
+        body.writeln("'${v.name}': $value,");
       }
     }
     body.writeln('};');
@@ -573,7 +581,16 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..writeln(keys == null ? '' : 'keys: $keys,')
         ..writeln(').map((_result) => $map);');
     } else {
-      _writeHttpCall(body, m, plan, operationName, preflight, nullAware, keys);
+      _writeHttpCall(
+        body,
+        m,
+        plan,
+        operationName,
+        preflight,
+        preflightHeaders,
+        nullAware,
+        keys,
+      );
       switch (plan.kind) {
         case _ResultKind.none:
           body.writeln('_result.ensureNoErrors();');
@@ -620,6 +637,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     _Plan plan,
     String operationName,
     bool preflight,
+    String? preflightHeaders,
     bool nullAware,
     String? keys,
   ) {
@@ -677,6 +695,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       body.writeln('onReceiveProgress: ${plan.onReceive},');
     }
     if (!preflight) body.writeln('uploadPreflightHeader: false,');
+    if (preflight && preflightHeaders != null) {
+      body.writeln('preflightHeaders: $preflightHeaders,');
+    }
     if (keys != null) body.writeln('keys: $keys,');
     if (plan.isGet) body.writeln('method: GqlMethod.get,');
     body.writeln(');');
@@ -732,7 +753,19 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     );
   }
 
-  /// The default names of `GqlKeys`, from the GraphQL over HTTP spec.
+  /// `const {...}` for `@GraphQLApi(preflightHeaders:)`, or `null` when it
+  /// is unset or Apollo's default.
+  static String? _preflightHeadersCode(DartObject? headers) {
+    if (headers == null || headers.isNull) return null;
+    final map = _mapLiteral(headers);
+    if (map.length == 1 && map["'Apollo-Require-Preflight'"] == "'true'") {
+      return null;
+    }
+    return 'const {${[for (final e in map.entries) '${e.key}: ${e.value}'].join(', ')}}';
+  }
+
+  /// The default names of `GqlKeys`, from the GraphQL over HTTP and
+  /// multipart request specs.
   static const _defaultKeys = {
     'query': 'query',
     'operationName': 'operationName',
@@ -740,6 +773,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     'data': 'data',
     'errors': 'errors',
     'extensions': 'extensions',
+    'operations': 'operations',
+    'map': 'map',
+    'filePrefix': '',
+    'errorCode': 'code',
   };
 
   /// Whether [method], a `GqlMethod` constant, is `GqlMethod.get`.

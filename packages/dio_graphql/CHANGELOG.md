@@ -1,3 +1,17 @@
+## Unreleased
+
+* `GqlKeys.operations`, `GqlKeys.map` and `GqlKeys.filePrefix` name the
+  multipart upload fields and file parts (`operations`, `map`, `0`, `1`, …
+  by default), so file parts can be `$0`, `$1`, … for example.
+  `buildMultipartBody` takes `keys:`.
+* `@GraphQLApi(preflightHeaders: {...})` sets the CSRF headers sent with
+  uploads and GET requests, for servers that do not use Apollo's
+  `Apollo-Require-Preflight`. `GqlRuntime.execute` takes `preflightHeaders:`.
+* `GqlKeys.errorCode` says where `GraphQLError.code` is read in an error's
+  `extensions` (`code` by default); without one there, the error's own
+  `code` is used. `GraphQLError` takes `code:`, and
+  `GraphQLError.fromJson` / `GqlRawResult.parseErrors` take `keys:`.
+
 ## 1.1.0
 
 * `GqlKeys` names the request keys (`query`, `operationName`, `variables`)

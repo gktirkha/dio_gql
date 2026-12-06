@@ -1,3 +1,5 @@
+import 'gql_keys.dart';
+
 import 'package:dio/dio.dart';
 
 /// A location in a GraphQL document.
@@ -30,20 +32,30 @@ class GraphQLError {
     this.locations,
     this.path,
     this.extensions,
+    this._code,
   });
 
-  /// Parses an error from a response.
-  factory GraphQLError.fromJson(Map<String, dynamic> json) => GraphQLError(
-    message: json['message']?.toString() ?? 'Unknown GraphQL error',
-    locations: (json['locations'] as List?)
-        ?.map(
-          (e) =>
-              GraphQLErrorLocation.fromJson((e as Map).cast<String, dynamic>()),
-        )
-        .toList(),
-    path: (json['path'] as List?)?.cast<Object>(),
-    extensions: (json['extensions'] as Map?)?.cast<String, dynamic>(),
-  );
+  /// Parses an error from a response, reading its code at
+  /// [GqlKeys.errorCode].
+  factory GraphQLError.fromJson(
+    Map<String, dynamic> json, {
+    GqlKeys keys = const GqlKeys(),
+  }) {
+    final extensions = (json['extensions'] as Map?)?.cast<String, dynamic>();
+    return GraphQLError(
+      message: json['message']?.toString() ?? 'Unknown GraphQL error',
+      locations: (json['locations'] as List?)
+          ?.map(
+            (e) => GraphQLErrorLocation.fromJson(
+              (e as Map).cast<String, dynamic>(),
+            ),
+          )
+          .toList(),
+      path: (json['path'] as List?)?.cast<Object>(),
+      extensions: extensions,
+      code: (extensions?[keys.errorCode] ?? json[keys.errorCode])?.toString(),
+    );
+  }
 
   /// Error message.
   final String message;
@@ -57,8 +69,11 @@ class GraphQLError {
   /// Server-specific details.
   final Map<String, dynamic>? extensions;
 
-  /// `extensions.code`, such as `UNAUTHENTICATED`, if present.
-  String? get code => extensions?['code']?.toString();
+  final String? _code;
+
+  /// The error's code, such as `UNAUTHENTICATED`: `extensions.code` by
+  /// default, or where [GqlKeys.errorCode] says.
+  String? get code => _code ?? extensions?['code']?.toString();
 
   @override
   String toString() {
