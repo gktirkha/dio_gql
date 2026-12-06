@@ -10,13 +10,13 @@ The full, tested version is in the
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^0.0.3
+  dio_graphql: ^1.0.0
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^0.0.3
+  dio_graphql_generator: ^1.0.0
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -125,12 +125,8 @@ import 'models.dart';
 import 'user_api.dart';
 
 Future<void> main() async {
-  final dio = Dio()
-    ..interceptors.add(
-      // Sends GraphQL errors (HTTP 200) through Dio's onError, for
-      // interceptors such as token refresh.
-      GqlErrorInterceptor(),
-    );
+  // Your own Dio, with your own interceptors.
+  final dio = Dio(BaseOptions(headers: {'Authorization': 'Bearer token'}));
   final api = UserApi(dio);
 
   // Throws GraphQLException if the response has errors.

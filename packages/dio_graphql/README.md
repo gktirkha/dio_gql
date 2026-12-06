@@ -46,11 +46,11 @@ query GetUser($id: ID!) {
 ```yaml
 dependencies:
   dio: ^5.11.0
-  dio_graphql: ^0.0.3
+  dio_graphql: ^1.0.0
 
 dev_dependencies:
   build_runner: any
-  dio_graphql_generator: ^0.0.3
+  dio_graphql_generator: ^1.0.0
 ```
 
 ```bash
@@ -84,9 +84,11 @@ dart run build_runner build
   sent with the GraphQL multipart request spec.
 - **Hand-written documents** when you need them: `@Query.document('...')` or
   `@Query.file('lib/graphql/search.graphql')`.
-- **Interceptor-friendly:** `RequestOptions.extra` carries
-  `GqlExtra.operationName`, `GqlExtra.operationType`, `GqlExtra.hasUploads`;
-  `GqlErrorInterceptor` sends GraphQL errors through `onError`.
+- **Your Dio, your interceptors:** nothing is added to Dio.
+  `RequestOptions.extra` carries `GqlExtra.operationName`,
+  `GqlExtra.operationType` and `GqlExtra.hasUploads`, and
+  `GqlRuntime.asJsonMap` / `GqlRawResult.parseErrors` help read GraphQL
+  errors in your own interceptors.
 - `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`, `@SendProgress`,
   `@ReceiveProgress`.
 

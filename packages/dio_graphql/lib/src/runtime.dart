@@ -56,7 +56,7 @@ class GqlRawResult {
   final Response<dynamic>? response;
 
   /// Set when Dio raised an error for a response that still had a GraphQL
-  /// body: a non-2xx status, or [GqlErrorInterceptor].
+  /// body: a non-2xx status, or an interceptor of yours that rejected it.
   final DioException? dioException;
 
   /// Parses an `errors` array.
@@ -242,61 +242,5 @@ abstract final class GqlRuntime {
       }
     }
     return null;
-  }
-}
-
-/// Makes GraphQL errors (which arrive with HTTP 200) go through Dio's error
-/// pipeline, so `onError` interceptors such as token refresh or retry see
-/// them.
-///
-/// Add it **before** the interceptors that should see the errors:
-///
-/// ```dart
-/// dio.interceptors.addAll([GqlErrorInterceptor(), authInterceptor]);
-/// ```
-///
-/// The rejected `DioException` has a [GraphQLException] as its `error`. If an
-/// interceptor resolves the request (for example after refreshing a token
-/// and retrying), the API method gets the new response. Otherwise the method
-/// still reports the errors as usual: it throws [GraphQLException], or
-/// returns them in a `GqlResponse`.
-class GqlErrorInterceptor extends Interceptor {
-  /// Creates a [GqlErrorInterceptor].
-  ///
-  /// By default any `errors` entry rejects the response. Pass [shouldReject]
-  /// to choose, for example only when `data` is `null` or for some codes.
-  GqlErrorInterceptor({this.shouldReject});
-
-  /// Decides whether a result with errors is rejected.
-  final bool Function(GqlRawResult result)? shouldReject;
-
-  @override
-  void onResponse(
-    Response<dynamic> response,
-    ResponseInterceptorHandler handler,
-  ) {
-    final isGraphQL =
-        response.requestOptions.extra[GqlExtra.operationType] != null;
-    final body = isGraphQL ? GqlRuntime.asJsonMap(response.data) : null;
-    if (body == null) return handler.next(response);
-    final result = GqlRawResult.fromJson(body, response: response);
-    final reject =
-        result.errors.isNotEmpty && (shouldReject?.call(result) ?? true);
-    if (!reject) return handler.next(response);
-    handler.reject(
-      DioException(
-        requestOptions: response.requestOptions,
-        response: response,
-        type: DioExceptionType.badResponse,
-        error: GraphQLException(
-          result.errors,
-          data: result.data,
-          extensions: result.extensions,
-          response: response,
-        ),
-        message: result.errors.join('; '),
-      ),
-      true,
-    );
   }
 }

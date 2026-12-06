@@ -17,40 +17,65 @@ abstract class Api {
 ## Auth refresh on `UNAUTHENTICATED`
 
 GraphQL servers usually report expired tokens as an error with HTTP 200, so a
-plain Dio interceptor watching for 401 never fires. Add `GqlErrorInterceptor`
-**first**, and GraphQL errors go through `onError` like HTTP errors do:
+Dio interceptor watching `onError` for 401 never fires. dio_graphql adds no
+interceptors of its own: handle it in `onResponse` of yours. Requests from
+dio_graphql carry `GqlExtra.operationType` in `extra`, and
+`GqlRuntime.asJsonMap` / `GqlRawResult.parseErrors` read the body:
 
 ```dart
-dio.interceptors.addAll([
-  GqlErrorInterceptor(),
-  QueuedInterceptorsWrapper(
+dio.interceptors.add(
+  InterceptorsWrapper(
     onRequest: (options, handler) {
       options.headers['Authorization'] = 'Bearer ${tokens.access}';
       handler.next(options);
     },
-    onError: (e, handler) async {
-      final gql = e.error;
-      final expired = gql is GraphQLException &&
-          gql.errors.any((err) => err.code == 'UNAUTHENTICATED');
-      if (!expired) return handler.next(e);
+    onResponse: (response, handler) async {
+      final body = GqlRuntime.asJsonMap(response.data);
+      final expired = GqlRawResult.parseErrors(body?['errors'])
+          .any((err) => err.code == 'UNAUTHENTICATED');
+      if (!expired) return handler.next(response);
       await tokens.refresh();
-      final retry = e.requestOptions
+      final retry = response.requestOptions
         ..headers['Authorization'] = 'Bearer ${tokens.access}';
       handler.resolve(await dio.fetch(retry));
     },
   ),
-]);
+);
 ```
 
-`GqlErrorInterceptor(shouldReject: (r) => r.data == null)` only rejects when
-there is no data at all, keeping partial results flowing.
+Use `InterceptorsWrapper` for the retry, not `QueuedInterceptorsWrapper`:
+a queued `onResponse` that awaits the retry waits on its own queue. Have
+`tokens.refresh()` share one refresh between concurrent requests.
+
+If you would rather have GraphQL errors in `onError`, so existing error
+interceptors see them, reject those responses from `onResponse`:
+
+```dart
+InterceptorsWrapper(
+  onResponse: (response, handler) {
+    final isGraphQL = response.requestOptions.extra[GqlExtra.operationType] != null;
+    final body = GqlRuntime.asJsonMap(response.data);
+    if (isGraphQL && GqlRawResult.parseErrors(body?['errors']).isNotEmpty) {
+      return handler.reject(
+        DioException(requestOptions: response.requestOptions, response: response),
+        true, // let the following interceptors' onError see it
+      );
+    }
+    handler.next(response);
+  },
+)
+```
+
+Either way, the API method still reports the errors as usual: it throws
+`GraphQLException` (with the `DioException` in `dioException` when one was
+raised), or returns them in a `GqlResponse`.
 
 ## Retry
 
 Any Dio retry interceptor works. Requests with file uploads can be resent
 because `GqlUpload` files are cloned for each send. To retry on a GraphQL
-error code, combine `GqlErrorInterceptor` with the retry interceptor's
-condition, for example `e.error is GraphQLException`.
+error code, reject those responses as above and use the retry interceptor's
+condition on `e.response`.
 
 ## Logging by operation
 

@@ -133,7 +133,7 @@ void main() {
     expect(run, throwsA(isA<DioException>()));
   });
 
-  group('GqlErrorInterceptor', () {
+  group('your own interceptors', () {
     setUp(() {
       adapter.body = {
         'data': null,
@@ -146,10 +146,15 @@ void main() {
       };
     });
 
-    test('routes GraphQL errors through onError', () async {
+    test('a rejected 200 still reports its GraphQL errors', () async {
       DioException? seen;
       dio.interceptors.addAll([
-        GqlErrorInterceptor(),
+        InterceptorsWrapper(
+          onResponse: (r, h) => h.reject(
+            DioException(requestOptions: r.requestOptions, response: r),
+            true,
+          ),
+        ),
         InterceptorsWrapper(
           onError: (e, h) {
             seen = e;
@@ -158,33 +163,30 @@ void main() {
         ),
       ]);
       final result = await run();
-      expect(seen?.error, isA<GraphQLException>());
+      expect(seen, isNotNull);
       expect(result.errors.single.code, 'UNAUTHENTICATED');
       expect(result.dioException, same(seen));
     });
 
-    test('a retrying interceptor can resolve with a new response', () async {
-      dio.interceptors.addAll([
-        GqlErrorInterceptor(),
+    test('an interceptor can refresh and retry from onResponse', () async {
+      dio.interceptors.add(
         InterceptorsWrapper(
-          onError: (e, h) async {
+          onResponse: (r, h) async {
+            final body = GqlRuntime.asJsonMap(r.data);
+            final expired = GqlRawResult.parseErrors(body?['errors'])
+                .any((e) => e.code == 'UNAUTHENTICATED');
+            if (!expired) return h.next(r);
             adapter.body = {
               'data': {
                 'user': {'id': '2'},
               },
             };
-            h.resolve(await dio.fetch<dynamic>(e.requestOptions));
+            h.resolve(await dio.fetch<dynamic>(r.requestOptions));
           },
         ),
-      ]);
+      );
       final result = await run();
       expect(result.unwrap('user', (j) => j, nullable: false), {'id': '2'});
-    });
-
-    test('ignores non-GraphQL requests', () async {
-      dio.interceptors.add(GqlErrorInterceptor());
-      final r = await dio.get<dynamic>('/plain');
-      expect(r.statusCode, 200);
     });
   });
 

@@ -21,8 +21,9 @@
 - **No URLs or verbs.** Every operation is a POST to one endpoint.
 - **No hand-written queries.** The return type's model is the selection set.
   Keep a model per screen if you need different fields.
-- **Errors come with HTTP 200.** Add `GqlErrorInterceptor` if your
-  interceptors should see them.
+- **Errors come with HTTP 200.** Interceptors see them in `onResponse`, not
+  `onError`; the [cookbook](cookbook.md#auth-refresh-on-unauthenticated) shows
+  token refresh and how to route them to `onError` yourself.
 - **ID arguments** need `@Arg(type: 'ID!')`, because a Dart `String` maps to
   `String!`.
 

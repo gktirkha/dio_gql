@@ -1,4 +1,4 @@
-## 0.0.3
+## 1.0.0
 
 * **Breaking:** `Pager<T>` is now `Pager<T, K>` and works with any page
   shape. Its function gets the key of the page to load (a cursor, offset or
@@ -9,6 +9,10 @@
   [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md#pagination)
   has Relay models to copy. A Relay pager becomes
   `Pager<User, String>((after) async { final p = await api.users(after: after); return (p.nodes, p.nextCursor); })`.
+* **Breaking:** removed `GqlErrorInterceptor`. dio_graphql adds nothing to
+  your Dio; handle GraphQL errors in your own interceptors, as the
+  [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md#auth-refresh-on-unauthenticated)
+  shows.
 * `Pager.nextKey`; `reset()` now drops a page that is still loading.
 
 ## 0.0.2

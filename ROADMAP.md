@@ -73,13 +73,13 @@
 ### Scalars and pagination
 
 - [x] Custom scalar mapping in `build.yaml` (`scalars: {DateTime: DateTime}`); JSON converters keep working for fields
-- [x] ~~`Connection<T>` / `Edge<T>` / `PageInfo`~~ removed in 0.0.3: page types are your own models
+- [x] ~~`Connection<T>` / `Edge<T>` / `PageInfo`~~ removed in 1.0.0: page types are your own models
 - [x] `Pager<T, K>` for any page shape: Relay, offset, custom cursors, page numbers
 - [x] Generic page models (`Page<T>` with `genericArgumentFactories`)
 
 ### Dio integration
 
-- [x] `GqlErrorInterceptor` so GraphQL errors flow through interceptors' `onError` (replaces the planned `ErrorMode.dioException`: an interceptor the user adds, so the library still never configures Dio)
+- [x] ~~`GqlErrorInterceptor`~~ removed in 1.0.0: the library adds nothing to Dio; the cookbook shows the few lines to handle GraphQL errors in your own interceptors
 
 ### Docs and tests
 
