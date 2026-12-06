@@ -1,3 +1,9 @@
+## 1.2.2
+
+* `@StaticHeaders` and `@Extra` also work on the `@GraphQLApi` class: their
+  values go on every query and mutation, and a method's value wins on the
+  same key.
+
 ## 1.2.1
 
 * `contentType:` on `@GraphQLApi`, `@Query` and `@Mutation` picks the

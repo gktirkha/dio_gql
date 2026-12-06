@@ -1,3 +1,10 @@
+## 1.2.2
+
+* Reads `@StaticHeaders` and `@Extra` on the `@GraphQLApi` class and merges
+  them into each query and mutation, with the method's values winning.
+  Before, they were silently ignored there.
+* Requires dio_graphql 1.2.2.
+
 ## 1.2.1
 
 * Passes `contentType:` from `@GraphQLApi` or the operation (which wins) to

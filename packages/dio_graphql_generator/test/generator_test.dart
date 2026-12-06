@@ -608,6 +608,42 @@ abstract class Api {
     });
   });
 
+  group('class-level @StaticHeaders and @Extra', () {
+    test('apply to every method; the method wins on a key', () async {
+      final r = await generate('''
+@GraphQLApi()
+@StaticHeaders({'X-Client': 'app', 'X-Mode': 'api'})
+@Extra({'name': 'Hello', 'auth': true})
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('tag')
+  @StaticHeaders({'X-Mode': 'tag'})
+  @Extra({'auth': false})
+  Future<Tag> tag(@Arg(type: 'ID!') String id);
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(
+        out,
+        contains("<String, dynamic>{'X-Client': 'app', 'X-Mode': 'api'}"),
+      );
+      expect(
+        out,
+        contains("<String, dynamic>{'X-Client': 'app', 'X-Mode': 'tag'}"),
+      );
+      expect(out, contains("<String, Object?>{'name': 'Hello', 'auth': true}"));
+      expect(
+        out,
+        contains("<String, Object?>{'name': 'Hello', 'auth': false}"),
+      );
+    });
+  });
+
   group('preflight headers', () {
     test(
       'custom headers are passed on; Apollo\'s default is left out',

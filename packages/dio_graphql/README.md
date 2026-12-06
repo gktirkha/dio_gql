@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.2.1
+  dio_graphql: ^1.2.2
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.2.1
+  dio_graphql_generator: ^1.2.2
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -268,7 +268,8 @@ tokens per operation. In an interceptor, `GqlRawResult.parseErrors` reads
 the GraphQL errors from a response body.
 
 Per call there are `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`,
-`@SendProgress` and `@ReceiveProgress`. The endpoint is the factory's
+`@SendProgress` and `@ReceiveProgress`. `@StaticHeaders` and `@Extra` also
+go on the API class, for every query and mutation. The endpoint is the factory's
 `baseUrl`, then `@GraphQLApi(baseUrl:)`, then `dio.options.baseUrl`.
 
 ## Learn more

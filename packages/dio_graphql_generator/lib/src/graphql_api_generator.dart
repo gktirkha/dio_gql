@@ -159,6 +159,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..methods.addAll([
           for (final (m, plan) in plans)
             _emitMethod(
+              element,
               m,
               plan,
               types,
@@ -559,6 +560,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       : 'if ($name != null) $key: $value,';
 
   Method _emitMethod(
+    ClassElement api,
     MethodElement m,
     _Plan plan,
     TypeHelper types,
@@ -612,6 +614,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     } else {
       _writeHttpCall(
         body,
+        api,
         m,
         plan,
         operationName,
@@ -662,6 +665,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
 
   void _writeHttpCall(
     StringBuffer body,
+    ClassElement api,
     MethodElement m,
     _Plan plan,
     String operationName,
@@ -670,9 +674,11 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     bool nullAware,
     String? keys,
   ) {
-    final staticHeaders = _mapLiteral(
-      headersChecker.firstAnnotationOf(m)?.getField('value'),
-    );
+    // The API class's values first, so the method's win on the same key.
+    final staticHeaders = {
+      ..._mapLiteral(headersChecker.firstAnnotationOf(api)?.getField('value')),
+      ..._mapLiteral(headersChecker.firstAnnotationOf(m)?.getField('value')),
+    };
     final hasHeaders = staticHeaders.isNotEmpty || plan.headerParams.isNotEmpty;
     if (hasHeaders) {
       body.writeln('final _headers = <String, dynamic>{');
@@ -691,9 +697,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       body.writeln('};');
     }
 
-    final staticExtra = _mapLiteral(
-      extraChecker.firstAnnotationOf(m)?.getField('value'),
-    );
+    final staticExtra = {
+      ..._mapLiteral(extraChecker.firstAnnotationOf(api)?.getField('value')),
+      ..._mapLiteral(extraChecker.firstAnnotationOf(m)?.getField('value')),
+    };
     final hasExtra = staticExtra.isNotEmpty || plan.extraParams.isNotEmpty;
     if (hasExtra) {
       body.writeln('final _extra = <String, Object?>{');

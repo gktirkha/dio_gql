@@ -375,6 +375,10 @@ class Header {
 /// Adds static HTTP headers to a request.
 ///
 /// Named `StaticHeaders` so it does not clash with Dio's `Headers` class.
+///
+/// On a method, adds headers to that request. On the `@GraphQLApi` class,
+/// adds them to every query and mutation; a method's value wins on the same
+/// header name.
 class StaticHeaders {
   /// Creates a [StaticHeaders] annotation.
   const StaticHeaders(this.value);
@@ -385,8 +389,10 @@ class StaticHeaders {
 
 /// Adds values to Dio's `RequestOptions.extra`, for your interceptors.
 ///
-/// On a method, adds static values. On a `Map<String, dynamic>` parameter,
-/// adds the parameter's entries.
+/// On a method, adds static values to that request. On the `@GraphQLApi`
+/// class, adds them to every query and mutation; a method's value wins on
+/// the same key. On a `Map<String, dynamic>` parameter, adds the parameter's
+/// entries.
 class Extra {
   /// Creates an [Extra] annotation.
   const Extra([this.value = const {}]);
