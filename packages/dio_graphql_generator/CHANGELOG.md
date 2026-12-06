@@ -1,3 +1,9 @@
+## Unreleased
+
+* Passes `contentType:` from `@GraphQLApi` or the operation (which wins) to
+  queries and mutations. File uploads with a non-multipart content type fail
+  the build.
+
 ## 1.2.1
 
 * Passes `GqlKeys.fileSuffix` to each call.

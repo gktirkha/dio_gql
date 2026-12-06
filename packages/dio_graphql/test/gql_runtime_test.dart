@@ -255,6 +255,72 @@ void main() {
     });
   });
 
+  group('content type', () {
+    Future<void> send(String? contentType, {Map<String, dynamic>? vars}) =>
+        GqlRuntime.execute(
+          dio,
+          baseUrl: null,
+          document: 'mutation M(\$id: ID!) { m(id: \$id) }',
+          operationName: 'M',
+          operationType: 'mutation',
+          variables: vars ?? {'id': '1'},
+          contentType: contentType,
+        );
+
+    test('defaults to JSON', () async {
+      await send(null);
+      final req = adapter.requests.single;
+      expect(req.contentType, startsWith('application/json'));
+      expect(jsonDecode(adapter.bodies.single)['variables'], {'id': '1'});
+      expect(req.headers.containsKey('Apollo-Require-Preflight'), isFalse);
+    });
+
+    test('multipart without files', () async {
+      await send(GqlContentType.multipart);
+      final req = adapter.requests.single;
+      expect(req.contentType, startsWith('multipart/form-data; boundary='));
+      final body = adapter.bodies.single;
+      final ops = RegExp(r'name="operations"\r\n\r\n(.*?)\r\n')
+          .firstMatch(body)!;
+      expect(jsonDecode(ops.group(1)!)['variables'], {'id': '1'});
+      expect(body, contains('name="map"\r\n\r\n{}'));
+      expect(req.headers['Apollo-Require-Preflight'], 'true');
+    });
+
+    test('text/plain sends the JSON request as text', () async {
+      await send(GqlContentType.text);
+      final req = adapter.requests.single;
+      expect(req.contentType, GqlContentType.text);
+      expect(jsonDecode(adapter.bodies.single), {
+        'query': 'mutation M(\$id: ID!) { m(id: \$id) }',
+        'operationName': 'M',
+        'variables': {'id': '1'},
+      });
+      expect(req.headers['Apollo-Require-Preflight'], 'true');
+    });
+
+    test('any other type sends the JSON request with that type', () async {
+      await send('application/graphql+json');
+      final req = adapter.requests.single;
+      expect(req.contentType, 'application/graphql+json');
+      expect(jsonDecode(adapter.bodies.single)['operationName'], 'M');
+      expect(req.headers.containsKey('Apollo-Require-Preflight'), isFalse);
+    });
+
+    test('uploads need a multipart type', () {
+      expect(
+        () => send(
+          GqlContentType.json,
+          vars: {
+            'f': GqlUpload.fromBytes([1], filename: 'a'),
+          },
+        ),
+        throwsArgumentError,
+      );
+      expect(adapter.requests, isEmpty);
+    });
+  });
+
   group('preflight headers', () {
     test('custom headers replace Apollo\'s', () async {
       await GqlRuntime.execute(

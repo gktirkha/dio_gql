@@ -88,6 +88,9 @@ dart run build_runner build
 - **Any server's key names:** `GqlKeys` renames `query`, `variables`,
   `data`, `errors`, the multipart `operations` / `map` fields, file part
   names and the error code key, per API or per operation.
+- **Content type:** JSON by default and multipart with files; pick another
+  per API or operation with `GqlContentType` (multipart without files,
+  `text/plain`, or any string).
 - **GET for queries:** `queryMethod: GqlMethod.get` on the API or
   `method: GqlMethod.get` on a query puts it in the URL, for HTTP caching.
 - **Your Dio, your interceptors:** nothing is added to Dio.

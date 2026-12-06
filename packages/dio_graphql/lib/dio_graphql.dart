@@ -2,6 +2,7 @@
 library;
 
 export 'src/annotations.dart';
+export 'src/gql_content_type.dart';
 export 'src/gql_keys.dart';
 export 'src/gql_method.dart';
 export 'src/gql_response.dart';

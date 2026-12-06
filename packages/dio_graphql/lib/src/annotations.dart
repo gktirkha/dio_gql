@@ -1,3 +1,4 @@
+import 'gql_content_type.dart';
 import 'gql_keys.dart';
 import 'gql_method.dart';
 
@@ -25,6 +26,7 @@ class GraphQLApi {
     this.preflightHeaders,
     this.keys,
     this.queryMethod,
+    this.contentType,
   });
 
   /// The GraphQL endpoint.
@@ -50,6 +52,11 @@ class GraphQLApi {
   /// can store it. A query's own `method` wins. Mutations, subscriptions and
   /// queries with file uploads always use POST.
   final GqlMethod? queryMethod;
+
+  /// Content type of every query and mutation, such as
+  /// [GqlContentType.multipart]; an operation's own `contentType` wins.
+  /// When unset, requests are JSON, or multipart when they carry files.
+  final String? contentType;
 }
 
 /// Base class for [Query] and [Mutation].
@@ -60,6 +67,7 @@ abstract class GraphQLOperation {
     this.document,
     this.file,
     this.keys,
+    this.contentType,
   });
 
   /// The root field to select, and to unwrap from `data`.
@@ -83,6 +91,12 @@ abstract class GraphQLOperation {
   /// Request and response key names for this operation. Overrides
   /// `@GraphQLApi(keys:)`; defaults to the spec's names.
   final GqlKeys? keys;
+
+  /// Content type of the request, such as [GqlContentType.multipart] to
+  /// send a request without files as multipart. Overrides
+  /// `@GraphQLApi(contentType:)`; when unset, the request is JSON, or
+  /// multipart when it carries files. Not used by subscriptions.
+  final String? contentType;
 }
 
 /// A GraphQL query.
@@ -91,8 +105,13 @@ abstract class GraphQLOperation {
 /// type. Use [Query.document] or [Query.file] for a hand-written query.
 class Query extends GraphQLOperation {
   /// Generates a query selecting the root [field].
-  const Query(String super.field, {super.name, super.keys, this.method})
-    : super._();
+  const Query(
+    String super.field, {
+    super.name,
+    super.keys,
+    this.method,
+    super.contentType,
+  }) : super._();
 
   /// Uses a hand-written [document].
   const Query.document(
@@ -101,7 +120,14 @@ class Query extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     this.method,
-  }) : super._(field, name: name, document: document, keys: keys);
+    String? contentType,
+  }) : super._(
+         field,
+         name: name,
+         document: document,
+         keys: keys,
+         contentType: contentType,
+       );
 
   /// Uses the document in [file] (relative to the package root).
   const Query.file(
@@ -110,7 +136,14 @@ class Query extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     this.method,
-  }) : super._(field, name: name, file: file, keys: keys);
+    String? contentType,
+  }) : super._(
+         field,
+         name: name,
+         file: file,
+         keys: keys,
+         contentType: contentType,
+       );
 
   /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)`;
   /// defaults to [GqlMethod.post]. [GqlMethod.get] sends the query in the
@@ -121,7 +154,12 @@ class Query extends GraphQLOperation {
 /// A GraphQL mutation. See [Query] for the options.
 class Mutation extends GraphQLOperation {
   /// Generates a mutation selecting the root [field].
-  const Mutation(String super.field, {super.name, super.keys}) : super._();
+  const Mutation(
+    String super.field, {
+    super.name,
+    super.keys,
+    super.contentType,
+  }) : super._();
 
   /// Uses a hand-written [document].
   const Mutation.document(
@@ -129,11 +167,29 @@ class Mutation extends GraphQLOperation {
     String? field,
     String? name,
     GqlKeys? keys,
-  }) : super._(field, name: name, document: document, keys: keys);
+    String? contentType,
+  }) : super._(
+         field,
+         name: name,
+         document: document,
+         keys: keys,
+         contentType: contentType,
+       );
 
   /// Uses the document in [file] (relative to the package root).
-  const Mutation.file(String file, {String? field, String? name, GqlKeys? keys})
-    : super._(field, name: name, file: file, keys: keys);
+  const Mutation.file(
+    String file, {
+    String? field,
+    String? name,
+    GqlKeys? keys,
+    String? contentType,
+  }) : super._(
+         field,
+         name: name,
+         file: file,
+         keys: keys,
+         contentType: contentType,
+       );
 }
 
 /// A GraphQL subscription. The method must return a `Stream`.

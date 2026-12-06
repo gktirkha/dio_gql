@@ -1,3 +1,12 @@
+## Unreleased
+
+* `contentType:` on `@GraphQLApi`, `@Query` and `@Mutation` picks the
+  request's content type, with `GqlContentType.json`, `.multipart` and
+  `.text` or any other string. Multipart works without files too. When
+  unset, requests are JSON, or multipart with files, as before.
+  `GqlRuntime.execute` takes `contentType:`, and multipart and `text/plain`
+  requests carry the preflight headers.
+
 ## 1.2.1
 
 * `GqlKeys.fileSuffix` adds a suffix to multipart file part names, after

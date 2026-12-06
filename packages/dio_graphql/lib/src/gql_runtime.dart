@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 
 import 'graphql_error.dart';
 import 'gql_response.dart';
+import 'gql_content_type.dart';
 import 'gql_keys.dart';
 import 'gql_method.dart';
 import 'multipart.dart';
@@ -126,6 +127,11 @@ abstract final class GqlRuntime {
   ///
   /// With [GqlMethod.get], a query goes in the URL instead of the body; it
   /// cannot be a mutation or send file uploads.
+  ///
+  /// [contentType] picks the body: a [GqlContentType.multipart] type sends a
+  /// multipart request, even without files; any other type sends the JSON
+  /// request with that content type. When `null`, the request is JSON, or
+  /// multipart when it has files. GET requests have no body and ignore it.
   static Future<GqlRawResult> execute(
     Dio dio, {
     required String? baseUrl,
@@ -142,6 +148,7 @@ abstract final class GqlRuntime {
     Map<String, String> preflightHeaders = defaultPreflightHeaders,
     GqlKeys keys = const GqlKeys(),
     GqlMethod method = GqlMethod.post,
+    String? contentType,
   }) async {
     final extracted = extractUploads(variables, root: keys.variables);
     final hasUploads = extracted.files.isNotEmpty;
@@ -152,6 +159,15 @@ abstract final class GqlRuntime {
     if (isGet && hasUploads) {
       throw ArgumentError('GET requests cannot send file uploads.');
     }
+    final type =
+        contentType ??
+        (hasUploads ? GqlContentType.multipart : GqlContentType.json);
+    final isMultipart = !isGet && GqlContentType.isMultipart(type);
+    if (hasUploads && !isMultipart) {
+      throw ArgumentError(
+        'File uploads need a multipart content type, not "$type".',
+      );
+    }
     final payload = keys.request(
       document: document,
       operationName: operationName,
@@ -159,9 +175,10 @@ abstract final class GqlRuntime {
     );
 
     final requestHeaders = <String, dynamic>{...?headers};
-    // CSRF protection (such as Apollo's) rejects multipart and GET requests
-    // without a header that forces a CORS preflight.
-    if ((hasUploads || isGet) && uploadPreflightHeader) {
+    // CSRF protection (such as Apollo's) rejects GET requests and bodies a
+    // browser sends without a CORS preflight (multipart, text/plain) unless
+    // a header forces one.
+    if ((isGet || GqlContentType.isSimple(type)) && uploadPreflightHeader) {
       for (final MapEntry(:key, :value) in preflightHeaders.entries) {
         final name = key.toLowerCase();
         if (!requestHeaders.keys.any((k) => k.toLowerCase() == name)) {
@@ -173,7 +190,8 @@ abstract final class GqlRuntime {
     final options = Options(
       method: isGet ? 'GET' : 'POST',
       headers: requestHeaders,
-      contentType: hasUploads || isGet ? null : Headers.jsonContentType,
+      // FormData sets its own multipart type with the boundary.
+      contentType: isGet || isMultipart ? null : type,
       responseType: ResponseType.json,
       extra: {
         ...?extra,
@@ -188,9 +206,13 @@ abstract final class GqlRuntime {
       '',
       data: isGet
           ? null
-          : hasUploads
+          : isMultipart
           ? buildMultipartBody(payload, extracted.files, keys: keys)
-          : payload,
+          // Dio encodes a map as JSON only for JSON types; encode it here
+          // for any other.
+          : Transformer.isJsonMimeType(type)
+          ? payload
+          : jsonEncode(payload),
       queryParameters: isGet
           ? {
               keys.query: document,

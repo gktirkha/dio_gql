@@ -70,11 +70,21 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     );
     final apiKeys = annotation.peek('keys')?.objectValue;
     final apiGet = _isGet(annotation.peek('queryMethod'));
+    final apiContentType = annotation.peek('contentType')?.stringValue;
 
     final plans = <(MethodElement, _Plan)>[
       for (final m in element.methods)
         if (m.isAbstract && !m.isStatic)
-          (m, await _plan(m, types, buildStep, apiGet: apiGet)),
+          (
+            m,
+            await _plan(
+              m,
+              types,
+              buildStep,
+              apiGet: apiGet,
+              apiContentType: apiContentType,
+            ),
+          ),
     ];
     final hasSubscriptions = plans.any((p) => p.$2.opType == 'subscription');
     final nullAware = _supportsNullAwareElements(element.library);
@@ -178,6 +188,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     TypeHelper types,
     BuildStep buildStep, {
     required bool apiGet,
+    required String? apiContentType,
   }) async {
     final opObject = operationChecker.firstAnnotationOf(m);
     if (opObject == null) {
@@ -325,6 +336,23 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       }
     }
 
+    // Content type: the operation's own, else `@GraphQLApi(contentType:)`.
+    final contentType = isSubscription
+        ? null
+        : op.peek('contentType')?.stringValue ?? apiContentType;
+    if (contentType != null &&
+        !contentType.trim().toLowerCase().startsWith('multipart/')) {
+      for (final v in variables) {
+        if (TypeHelper.containsUpload(v.param.type)) {
+          throw InvalidGenerationSource(
+            'File uploads need a multipart content type, not '
+            '"$contentType". Use `contentType: GqlContentType.multipart`.',
+            element: v.param,
+          );
+        }
+      }
+    }
+
     final customDocument = op.peek('document')?.stringValue;
     final file = op.peek('file')?.stringValue;
     final opName = op.peek('name')?.stringValue ?? pascalCase(m.name!);
@@ -335,6 +363,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }) => _Plan(
       opType: opType,
       isGet: isGet,
+      contentType: contentType,
       operationName: operationName,
       document: document,
       field: field,
@@ -700,6 +729,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }
     if (keys != null) body.writeln('keys: $keys,');
     if (plan.isGet) body.writeln('method: GqlMethod.get,');
+    if (plan.contentType case final type?) {
+      body.writeln('contentType: ${_dartString(type)},');
+    }
     body.writeln(');');
   }
 
@@ -836,6 +868,7 @@ class _Plan {
   _Plan({
     required this.opType,
     required this.isGet,
+    required this.contentType,
     required this.operationName,
     required this.document,
     required this.field,
@@ -851,6 +884,7 @@ class _Plan {
 
   final String opType;
   final bool isGet;
+  final String? contentType;
   final String? operationName;
   final String document;
   final String field;

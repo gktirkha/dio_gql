@@ -55,6 +55,33 @@ variables, and file parts named `0`, `1`, … Rename those too:
 itself. If your server puts it elsewhere in `extensions`, set
 `GqlKeys(errorCode: 'type')`.
 
+## Content type
+
+Requests are JSON, or multipart when they carry files. Pick another
+content type per API or per operation with the `GqlContentType` constants,
+or any other string:
+
+```dart
+@GraphQLApi(contentType: GqlContentType.multipart) // every query and mutation
+abstract class ShopApi {
+  @Mutation('checkout', contentType: GqlContentType.json) // this one: JSON
+  Future<Order> checkout(CheckoutInput input);
+}
+```
+
+- `GqlContentType.json` (`application/json`): the default.
+- `GqlContentType.multipart` (`multipart/form-data`): a GraphQL multipart
+  request, even without files (`map` is then `{}`). The default with files.
+- `GqlContentType.text` (`text/plain`): the JSON request labelled as text.
+- Any other string, such as `'application/graphql+json'`: the JSON request
+  with that type.
+
+Files need a multipart type; anything else fails the build. Multipart and
+`text/plain` requests carry the [preflight headers](#file-uploads), since
+browsers send them without a CORS preflight. Check that your server accepts
+the type: graphql-yoga, for example, answers `text/plain` with 415.
+Subscriptions and GET queries have no body and ignore the content type.
+
 ## Queries over GET
 
 Queries are POSTed by default. To let HTTP caches and CDNs store them, send

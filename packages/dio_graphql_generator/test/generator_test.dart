@@ -674,6 +674,63 @@ abstract class Api {
     });
   });
 
+  group('content type', () {
+    test(
+      'API type applies to HTTP operations; an operation overrides',
+      () async {
+        final r = await generate('''
+@GraphQLApi(contentType: GqlContentType.multipart)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl, SubscriptionTransport? subscriptionTransport}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Mutation('tag', contentType: GqlContentType.text)
+  Future<Tag> tag(String name);
+
+  @Subscription('tagAdded')
+  Stream<Tag> tagAdded();
+}
+''');
+        expect(r.errors, isEmpty);
+        final out = r.output!;
+        expect("contentType: 'multipart/form-data',".allMatches(out).length, 1);
+        expect(out, contains("contentType: 'text/plain',"));
+      },
+    );
+
+    test('left out when unset', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan')
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, isNot(contains('contentType:')));
+    });
+
+    test('uploads with a non-multipart type fail the build', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan', contentType: GqlContentType.json)
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(
+        r.errors.join('\n'),
+        contains('File uploads need a multipart content type'),
+      );
+    });
+  });
+
   group('method', () {
     test('API queryMethod applies to queries; a query overrides', () async {
       final r = await generate('''
