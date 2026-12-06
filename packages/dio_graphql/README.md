@@ -2,8 +2,81 @@
 
 Retrofit-style typed GraphQL client for [Dio](https://pub.dev/packages/dio).
 
-Annotate an abstract class, point methods at your `json_serializable` / `freezed`
-models, and `dio_graphql_generator` writes both the GraphQL operation and the
-Dio call for you.
+Write your json_serializable / freezed models, annotate an abstract class,
+and `dio_graphql_generator` writes the GraphQL operation **and** the Dio call.
+You don't write queries: the model is the selection set.
 
-> Work in progress. See the repository [ROADMAP](../../ROADMAP.md).
+```dart
+@freezed
+abstract class User with _$User {
+  const factory User({
+    required String id,
+    required String name,
+    @JsonKey(name: 'avatar_url') String? avatarUrl,
+  }) = _User;
+  factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
+}
+
+@GraphQLApi(baseUrl: 'https://api.example.com/graphql')
+abstract class UserApi {
+  factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
+
+  @Query('user')
+  Future<User> getUser(@Arg(type: 'ID!') String id);
+
+  @Mutation('uploadAvatar')
+  Future<User> uploadAvatar(@Arg(type: 'ID!') String userId, GqlUpload file);
+}
+```
+
+`getUser` sends:
+
+```graphql
+query GetUser($id: ID!) {
+  user(id: $id) {
+    id
+    name
+    avatar_url
+  }
+}
+```
+
+## Setup
+
+```yaml
+dependencies:
+  dio: ^5.11.0
+  dio_graphql: ^0.0.1
+
+dev_dependencies:
+  build_runner: any
+  dio_graphql_generator: ^0.0.1
+```
+
+```bash
+dart run build_runner build
+```
+
+## Features (v0.1)
+
+- **Your Dio instance.** Interceptors, timeouts and adapters all apply.
+  Endpoint: factory `baseUrl` → `@GraphQLApi(baseUrl:)` → `dio.options.baseUrl`.
+- **Queries from models:** freezed factory parameters or json_serializable
+  fields, `@JsonKey(name:)`, `includeFromJson: false`, `FieldRename`, nested
+  classes and lists.
+- **Variables from parameters.** GraphQL types are inferred
+  (`String` → `String!`, `int?` → `Int`, `List<Role>` → `[Role!]!`, input
+  classes → their name); set one with `@Arg(type: 'ID!')`. Variables also
+  rename with `@Arg(name:)`. Enums use `@JsonValue` / `@JsonEnum` values.
+- **Results:** `Future<T>` throws `GraphQLException`; `Future<GqlResponse<T>>`
+  keeps errors and partial data; `Future<void>` only checks for errors.
+- **File uploads** with `GqlUpload`, as a parameter or inside input classes,
+  sent with the GraphQL multipart request spec.
+- **Hand-written documents** when you need them: `@Query.document('...')` or
+  `@Query.file('lib/graphql/search.graphql')`.
+- **Interceptor-friendly:** `RequestOptions.extra` carries
+  `GqlExtra.operationName`, `GqlExtra.operationType`, `GqlExtra.hasUploads`.
+- `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`, `@SendProgress`,
+  `@ReceiveProgress`.
+
+See the [example](../../example) and the [ROADMAP](../../ROADMAP.md).

@@ -11,4 +11,18 @@ dev_dependencies:
   dio_graphql_generator: ^0.0.1
 ```
 
-> Work in progress. See the repository [ROADMAP](../../ROADMAP.md).
+## Options
+
+```yaml
+# build.yaml
+targets:
+  $default:
+    builders:
+      dio_graphql_generator:dio_graphql:
+        options:
+          upload_scalar: Upload # GraphQL scalar used for GqlUpload variables
+```
+
+Problems are reported at build time: recursive models, models without
+`fromJson`, variables whose GraphQL type cannot be inferred, and hand-written
+documents with syntax errors, the wrong operation type or undeclared variables.
