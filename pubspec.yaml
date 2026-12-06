@@ -55,14 +55,12 @@ melos:
         - analyze
         - test
 
-    publish:dry:
-      description: Dry-run publish for every package.
-      run: dart run melos publish --dry-run --yes
-
     release:
       description: >-
-        Run all checks, then publish every package whose version is not on
-        pub.dev yet and tag it. Asks before publishing; push the tags after.
-      steps:
-        - check
-        - dart run melos publish --no-dry-run --git-tag-version
+        Check, tag (<package>-v<version>), push and publish every package
+        whose pubspec version is not on pub.dev yet. See tool/release.dart.
+      run: dart run tool/release.dart
+
+    release:dry:
+      description: Run the release checks and `pub publish --dry-run` only.
+      run: dart run tool/release.dart --dry-run
