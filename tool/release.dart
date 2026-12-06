@@ -8,12 +8,14 @@
 // A package is released when pub.dev does not have its pubspec version yet;
 // the others are skipped. Steps (each one stops the release on failure):
 //   1. On `master`, clean working tree, not behind origin/master.
-//   2. Each released package's CHANGELOG has `## <version>`, generated code
-//      is up to date, `dart format` changes nothing, `dart analyze` is clean,
-//      tests pass.
-//   3. Tag HEAD `<package>-v<version>` for each released package (an existing
-//      tag must already point at HEAD).
-//   4. Push master if ahead of origin, and the tags origin lacks.
+//   2. Each released package's CHANGELOG has `## <version>` and its LICENSE
+//      has no TODO, generated code is up to date, `dart format` changes
+//      nothing, `dart analyze` is clean, tests pass.
+//   3. Tag HEAD `<package>-v<version>` for each released package. A tag left
+//      on another commit by a failed release is moved to HEAD: its version is
+//      not on pub.dev, so it was never released.
+//   4. Push master if ahead of origin, and the tags origin lacks or that
+//      moved.
 //   5. `dart pub publish` each released package, dependencies first.
 
 import 'dart:convert';
@@ -99,6 +101,11 @@ Future<void> main(List<String> args) async {
     ).hasMatch(File('${p.dir}/CHANGELOG.md').readAsStringSync())) {
       _fail('${p.dir}/CHANGELOG.md has no "## ${p.version}" section.');
     }
+    // pub.dev rejects a LICENSE that still has the template's TODO.
+    final license = File('${p.dir}/LICENSE');
+    if (!license.existsSync() || license.readAsStringSync().contains('TODO')) {
+      _fail('${p.dir}/LICENSE is missing or still has a TODO placeholder.');
+    }
   }
   for (final dir in _generateDirs) {
     _run(_dart, [..._dartPrefix, 'run', 'build_runner', 'build'], dir: dir);
@@ -116,11 +123,10 @@ Future<void> main(List<String> args) async {
     for (final p in release)
       p.tag: _gitOrNull(['rev-parse', '${p.tag}^{commit}']),
   };
-  for (final MapEntry(key: tag, value: commit) in tagCommits.entries) {
-    if (commit != null && commit != head) {
-      _fail('Tag $tag exists but points at $commit, not HEAD ($head).');
-    }
-  }
+  final moved = {
+    for (final MapEntry(key: tag, value: commit) in tagCommits.entries)
+      if (commit != null && commit != head) tag,
+  };
 
   if (dryRun) {
     for (final p in release) {
@@ -129,7 +135,11 @@ Future<void> main(List<String> args) async {
     }
     _step('Dry run done. A real run would:');
     for (final p in release) {
-      if (tagCommits[p.tag] == null) _info('tag HEAD as ${p.tag}');
+      if (moved.contains(p.tag)) {
+        _info('move tag ${p.tag} from ${tagCommits[p.tag]} to HEAD');
+      } else if (tagCommits[p.tag] == null) {
+        _info('tag HEAD as ${p.tag}');
+      }
     }
     _info('push $_branch and the tags to $_remote if missing');
     for (final p in release) {
@@ -139,9 +149,20 @@ Future<void> main(List<String> args) async {
   }
 
   for (final p in release) {
-    if (tagCommits[p.tag] == null) {
-      _run('git', ['tag', '-a', p.tag, '-m', 'Release ${p.name} ${p.version}']);
-      _info('Tagged HEAD as ${p.tag}');
+    if (tagCommits[p.tag] == null || moved.contains(p.tag)) {
+      _run('git', [
+        'tag',
+        if (moved.contains(p.tag)) '--force',
+        '-a',
+        p.tag,
+        '-m',
+        'Release ${p.name} ${p.version}',
+      ]);
+      _info(
+        moved.contains(p.tag)
+            ? 'Moved tag ${p.tag} from ${tagCommits[p.tag]} to HEAD'
+            : 'Tagged HEAD as ${p.tag}',
+      );
     } else {
       _info('Tag ${p.tag} already points at HEAD');
     }
@@ -161,8 +182,13 @@ Future<void> main(List<String> args) async {
       _remote,
       'refs/tags/${p.tag}',
     ]);
-    if (remoteTag.isEmpty) {
-      _run('git', ['push', _remote, 'refs/tags/${p.tag}']);
+    if (remoteTag.isEmpty || moved.contains(p.tag)) {
+      _run('git', [
+        'push',
+        if (moved.contains(p.tag)) '--force',
+        _remote,
+        'refs/tags/${p.tag}',
+      ]);
     } else {
       _info('$_remote already has tag ${p.tag}');
     }
