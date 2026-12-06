@@ -1,10 +1,12 @@
-## Unreleased
+## 1.2.0
 
 * Passes the multipart names of `GqlKeys` (`operations`, `map`,
   `filePrefix`) and `errorCode` to each call.
 * Passes `@GraphQLApi(preflightHeaders:)` to uploads and GET queries.
 * A `JsonConverter` annotation on a parameter converts its value, and the
   variable's GraphQL type follows the converter's JSON type.
+* The published package leaves out tests and development files.
+* Requires dio_graphql 1.2.0.
 
 ## 1.1.0
 

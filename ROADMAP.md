@@ -86,6 +86,19 @@
 - [x] Cookbook: auth refresh on `extensions.code`, retry, logging, uploads, unions, pagination ([docs/cookbook.md](docs/cookbook.md))
 - [x] Generator golden tests, migration guide from retrofit ([docs/migrating-from-retrofit.md](docs/migrating-from-retrofit.md))
 
-## Deferred (post v0.2)
+## v1.1+: Your server's conventions
 
-Schema validation, APQ, GET queries, batching, dedup, caching, presigned uploads, mock adapter, DevTools.
+- [x] `GqlKeys`: request, response and multipart names (`query`, `variables`, `data`, `errors`, `operations`, `map`, file parts such as `$0`), and the error code key
+- [x] GET for queries: `@GraphQLApi(queryMethod:)` / `@Query(method:)`
+- [x] `@GraphQLApi(preflightHeaders:)` for servers with other CSRF headers
+- [x] `JsonConverter` on method parameters
+
+## Next: from retrofit
+
+- [ ] **Call adapters**: wrap a method's result in your own type, such as `Future<Result<User>>` or `Future<Either<Failure, User>>`, through an adapter class (like retrofit's `@UseCallAdapter`), per API or per method
+- [ ] **Parse error logger**: an optional `ParseErrorLogger` passed to the API factory (like retrofit's `errorLogger:`), called with the error, stack trace and request options when `fromJson` throws, before the error is rethrown
+- [ ] **Parsing on isolates**: an option to run `fromJson` off the main isolate for large responses (like retrofit's `Parser.FlutterCompute`), per API or per method, without making the runtime depend on Flutter
+
+## Deferred
+
+Schema validation, APQ, batching, dedup, caching, presigned uploads, mock adapter, DevTools.

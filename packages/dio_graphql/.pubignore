@@ -1,0 +1,15 @@
+# Files pub leaves out of the published package. A .pubignore replaces the
+# .gitignore rules for this folder, so the usual ones are repeated here.
+
+# Development only
+test/
+analysis_options.yaml
+
+# Build output and tooling
+.dart_tool/
+build/
+coverage/
+pubspec.lock
+*.iml
+.idea/
+.DS_Store

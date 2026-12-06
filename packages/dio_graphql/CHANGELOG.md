@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.0
 
 * `GqlKeys.operations`, `GqlKeys.map` and `GqlKeys.filePrefix` name the
   multipart upload fields and file parts (`operations`, `map`, `0`, `1`, …
@@ -11,6 +11,7 @@
   `extensions` (`code` by default); without one there, the error's own
   `code` is used. `GraphQLError` takes `code:`, and
   `GraphQLError.fromJson` / `GqlRawResult.parseErrors` take `keys:`.
+* The published package leaves out tests and development files.
 
 ## 1.1.0
 
