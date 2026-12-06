@@ -15,13 +15,26 @@ import 'types.dart';
 
 /// Generates implementations for classes annotated with [GraphQLApi].
 class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
-  /// Creates the generator. Reads `upload_scalar` from [options].
+  /// Creates the generator from builder [options]:
+  /// `upload_scalar`, `scalars` and `recursion_depth`.
   GraphQLApiGenerator([BuilderOptions? options])
     : uploadScalar = options?.config['upload_scalar'] as String? ?? 'Upload',
+      scalars = {
+        for (final e
+            in ((options?.config['scalars'] as Map?) ?? const {}).entries)
+          '${e.key}': '${e.value}',
+      },
+      recursionDepth = options?.config['recursion_depth'] as int? ?? 0,
       super(inPackage: 'dio_graphql');
 
   /// GraphQL scalar name for `GqlUpload` variables.
   final String uploadScalar;
+
+  /// Custom scalars: Dart type name → GraphQL scalar name.
+  final Map<String, String> scalars;
+
+  /// Default recursion depth for recursive model fields.
+  final int recursionDepth;
 
   @override
   Future<String> generateForAnnotatedElement(
@@ -35,31 +48,6 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         element: element,
       );
     }
-    final types = TypeHelper(uploadScalar: uploadScalar);
-    final apiName = element.name!;
-    final implName = '_$apiName';
-    final baseUrl = annotation.peek('baseUrl')?.stringValue;
-    final preflight =
-        annotation.peek('uploadPreflightHeader')?.boolValue ?? true;
-
-    final methods = <Method>[];
-    final documents = <Field>[];
-    for (final m in element.methods) {
-      if (!m.isAbstract || m.isStatic) continue;
-      final plan = await _plan(m, types, buildStep);
-      documents.add(
-        Field(
-          (f) => f
-            ..static = true
-            ..modifier = FieldModifier.constant
-            ..type = refer('String')
-            ..name = '${m.name}Document'
-            ..docs.add('/// GraphQL document sent by [${m.name}].')
-            ..assignment = Code(_dartString(plan.document)),
-        ),
-      );
-      methods.add(_emitMethod(m, plan, types, preflight));
-    }
     for (final g in element.getters) {
       if (g.isAbstract) {
         throw InvalidGenerationSource(
@@ -68,10 +56,25 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         );
       }
     }
+    final types = TypeHelper(
+      uploadScalar: uploadScalar,
+      scalars: scalars,
+      recursionDepth: recursionDepth,
+    );
+    final apiName = element.name!;
+    final baseUrl = annotation.peek('baseUrl')?.stringValue;
+    final preflight =
+        annotation.peek('uploadPreflightHeader')?.boolValue ?? true;
+
+    final plans = <(MethodElement, _Plan)>[
+      for (final m in element.methods)
+        if (m.isAbstract && !m.isStatic) (m, await _plan(m, types, buildStep)),
+    ];
+    final hasSubscriptions = plans.any((p) => p.$2.opType == 'subscription');
 
     final cls = Class(
       (c) => c
-        ..name = implName
+        ..name = '_$apiName'
         ..implements.add(refer(apiName))
         ..fields.addAll([
           Field(
@@ -88,7 +91,23 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
                 '/// GraphQL endpoint; `null` uses `dio.options.baseUrl`.',
               ),
           ),
-          ...documents,
+          if (hasSubscriptions)
+            Field(
+              (f) => f
+                ..name = 'subscriptionTransport'
+                ..type = refer('SubscriptionTransport?')
+                ..docs.add('/// Delivers subscription results.'),
+            ),
+          for (final (m, plan) in plans)
+            Field(
+              (f) => f
+                ..static = true
+                ..modifier = FieldModifier.constant
+                ..type = refer('String')
+                ..name = '${m.name}Document'
+                ..docs.add('/// GraphQL document sent by [${m.name}].')
+                ..assignment = Code(_dartString(plan.document)),
+            ),
         ])
         ..constructors.add(
           Constructor(
@@ -100,20 +119,29 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
                     ..toThis = true,
                 ),
               )
-              ..optionalParameters.add(
+              ..optionalParameters.addAll([
                 Parameter(
                   (p) => p
                     ..name = 'baseUrl'
                     ..named = true
                     ..toThis = true,
                 ),
-              )
+                if (hasSubscriptions)
+                  Parameter(
+                    (p) => p
+                      ..name = 'subscriptionTransport'
+                      ..named = true
+                      ..toThis = true,
+                  ),
+              ])
               ..body = baseUrl == null
                   ? null
                   : Code('baseUrl ??= ${_dartString(baseUrl)};'),
           ),
         )
-        ..methods.addAll(methods),
+        ..methods.addAll([
+          for (final (m, plan) in plans) _emitMethod(m, plan, types, preflight),
+        ]),
     );
 
     final emitter = DartEmitter(useNullSafetySyntax: true);
@@ -131,21 +159,31 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final opObject = operationChecker.firstAnnotationOf(m);
     if (opObject == null) {
       throw InvalidGenerationSource(
-        'Methods of a @GraphQLApi class need @Query or @Mutation.',
+        'Methods of a @GraphQLApi class need @Query, @Mutation or '
+        '@Subscription.',
         element: m,
       );
     }
     final op = ConstantReader(opObject);
-    final opType = mutationChecker.isExactlyType(opObject.type!)
-        ? 'mutation'
-        : 'query';
+    final opType = switch (opObject.type!) {
+      final t when mutationChecker.isExactlyType(t) => 'mutation',
+      final t when subscriptionChecker.isExactlyType(t) => 'subscription',
+      _ => 'query',
+    };
+    final isSubscription = opType == 'subscription';
 
     // Return type.
     final returnType = m.returnType;
-    if (returnType is! InterfaceType || !returnType.isDartAsyncFuture) {
+    final wrapperOk =
+        returnType is InterfaceType &&
+        (isSubscription
+            ? returnType.isDartAsyncStream
+            : returnType.isDartAsyncFuture);
+    if (!wrapperOk) {
       throw InvalidGenerationSource(
-        'Return type must be a Future. Subscriptions (Stream) are not '
-        'supported yet.',
+        isSubscription
+            ? '@Subscription methods must return a Stream.'
+            : 'Return type must be a Future. Use @Subscription for Streams.',
         element: m,
       );
     }
@@ -153,6 +191,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final _ResultKind kind;
     final DartType? resultType;
     if (inner is VoidType) {
+      if (isSubscription) {
+        throw InvalidGenerationSource(
+          'Subscriptions must return a Stream of a result type.',
+          element: m,
+        );
+      }
       kind = _ResultKind.none;
       resultType = null;
     } else if (inner is InterfaceType &&
@@ -174,6 +218,20 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     for (final p in m.formalParameters) {
       final name = p.name!;
       final header = headerChecker.firstAnnotationOf(p);
+      final isHttpOnly =
+          header != null ||
+          cancelRequestChecker.hasAnnotationOf(p) ||
+          sendProgressChecker.hasAnnotationOf(p) ||
+          receiveProgressChecker.hasAnnotationOf(p) ||
+          extraChecker.hasAnnotationOf(p);
+      if (isHttpOnly && isSubscription) {
+        throw InvalidGenerationSource(
+          'Subscriptions do not use Dio, so @Header, @Extra, @CancelRequest '
+          'and progress callbacks are not supported. Cancel the stream '
+          'subscription instead.',
+          element: p,
+        );
+      }
       if (header != null) {
         headerParams[ConstantReader(header).read('name').stringValue] = p;
       } else if (cancelRequestChecker.hasAnnotationOf(p)) {
@@ -193,12 +251,16 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       } else {
         final arg = argChecker.firstAnnotationOf(p);
         final argReader = arg == null ? null : ConstantReader(arg);
-        final varName = argReader?.peek('name')?.stringValue ?? name;
-        if (!isGraphQLName(varName)) {
-          throw InvalidGenerationSource(
-            '`$varName` is not a valid GraphQL variable name.',
-            element: p,
-          );
+        final path = argReader?.peek('path')?.stringValue;
+        final argName = argReader?.peek('name')?.stringValue ?? name;
+        final varName = path == null ? argName : name;
+        for (final n in {argName, varName}) {
+          if (!isGraphQLName(n)) {
+            throw InvalidGenerationSource(
+              '`$n` is not a valid GraphQL name.',
+              element: p,
+            );
+          }
         }
         final explicitType = argReader?.peek('type')?.stringValue;
         if (explicitType != null && !isGraphQLTypeRef(explicitType)) {
@@ -213,13 +275,37 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             element: p,
           );
         }
-        variables.add(_Variable(varName, p, explicitType));
+        if (isSubscription && TypeHelper.containsUpload(p.type)) {
+          throw InvalidGenerationSource(
+            'Subscriptions cannot send file uploads.',
+            element: p,
+          );
+        }
+        variables.add(_Variable(varName, argName, path, p, explicitType));
       }
     }
 
     final customDocument = op.peek('document')?.stringValue;
     final file = op.peek('file')?.stringValue;
     final opName = op.peek('name')?.stringValue ?? pascalCase(m.name!);
+    _Plan plan({
+      required String? operationName,
+      required String document,
+      required String field,
+    }) => _Plan(
+      opType: opType,
+      operationName: operationName,
+      document: document,
+      field: field,
+      kind: kind,
+      resultType: resultType,
+      variables: variables,
+      headerParams: headerParams,
+      extraParams: extraParams,
+      cancelToken: cancelToken,
+      onSend: onSend,
+      onReceive: onReceive,
+    );
 
     if (customDocument != null || file != null) {
       final source = file == null
@@ -242,6 +328,13 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         );
       }
       for (final v in variables) {
+        if (v.path != null) {
+          throw InvalidGenerationSource(
+            '@Arg(path:) only works with generated documents. Use '
+            '\$${v.name} in the document instead.',
+            element: v.param,
+          );
+        }
         if (!parsed.variables.contains(v.name)) {
           throw InvalidGenerationSource(
             'The document does not declare variable `\$${v.name}`.',
@@ -260,19 +353,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         }
         field = parsed.rootFields.single;
       }
-      return _Plan(
-        opType: opType,
+      return plan(
         operationName: parsed.name,
         document: _dedent(source),
         field: field ?? '',
-        kind: kind,
-        resultType: resultType,
-        variables: variables,
-        headerParams: headerParams,
-        extraParams: extraParams,
-        cancelToken: cancelToken,
-        onSend: onSend,
-        onReceive: onReceive,
       );
     }
 
@@ -289,9 +373,32 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         element: m,
       );
     }
-    final selection = resultType == null
-        ? null
-        : types.selectionFor(resultType, m, [field]);
+
+    final ctx = SelectionContext();
+    final root = FieldNode(
+      field,
+      children: resultType == null
+          ? null
+          : types.selectionFor(resultType, m, ctx, trail: [field]),
+    );
+    for (final v in variables) {
+      final path = v.path;
+      if (path != null) {
+        _findPath(root, path, m, v.param).arguments[v.argName] = '\$${v.name}';
+      } else if (!ctx.usedVariables.contains(v.name)) {
+        root.arguments[v.argName] = '\$${v.name}';
+      }
+    }
+    for (final used in ctx.usedVariables) {
+      if (!variables.any((v) => v.name == used)) {
+        throw InvalidGenerationSource(
+          'The result uses the variable `\$$used` (from @GqlInclude, '
+          '@GqlSkipIf or GqlVar), but the method has no parameter for it.',
+          element: m,
+        );
+      }
+    }
+
     final document = OperationNode(
       type: opType,
       name: opName,
@@ -302,27 +409,50 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             v.type ?? types.graphQLType(v.param.type, v.param),
           ),
       ],
-      root: FieldNode(
-        field,
-        arguments: {for (final v in variables) v.name: v.name},
-        children: selection,
-      ),
+      root: root,
+      fragments: ctx.fragments.values.toList(),
     ).print();
+    return plan(operationName: opName, document: document, field: field);
+  }
 
-    return _Plan(
-      opType: opType,
-      operationName: opName,
-      document: document,
-      field: field,
-      kind: kind,
-      resultType: resultType,
-      variables: variables,
-      headerParams: headerParams,
-      extraParams: extraParams,
-      cancelToken: cancelToken,
-      onSend: onSend,
-      onReceive: onReceive,
-    );
+  /// Finds the field at a dotted [path] of response keys below [root].
+  static FieldNode _findPath(
+    FieldNode root,
+    String path,
+    Element m,
+    Element param,
+  ) {
+    var current = root;
+    for (final key in path.split('.')) {
+      final candidates = <SelectionNode>[...?current.children];
+      FieldNode? next;
+      var throughFragment = false;
+      while (candidates.isNotEmpty && next == null) {
+        final c = candidates.removeAt(0);
+        switch (c) {
+          case FieldNode() when c.responseKey == key:
+            next = c;
+          case InlineFragmentNode():
+            candidates.addAll(c.children);
+          case FragmentSpreadNode():
+            throughFragment = true;
+          case FieldNode():
+            break;
+        }
+      }
+      if (next == null) {
+        throw InvalidGenerationSource(
+          throughFragment
+              ? '@Arg(path: \'$path\'): `$key` may be inside a @GqlFragment, '
+                    'which is shared between operations. Use '
+                    '@GqlArgs({...: GqlVar(...)}) on the model field instead.'
+              : '@Arg(path: \'$path\'): no field `$key` in the selection.',
+          element: param,
+        );
+      }
+      current = next;
+    }
+    return current;
   }
 
   Future<String> _readFile(String path, Element m, BuildStep buildStep) async {
@@ -346,6 +476,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     bool preflight,
   ) {
     final body = StringBuffer();
+    final isSubscription = plan.opType == 'subscription';
 
     body.writeln('final _variables = <String, dynamic>{');
     for (final v in plan.variables) {
@@ -360,6 +491,74 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }
     body.writeln('};');
 
+    final field = _dartString(plan.field);
+    final t = plan.resultType;
+    final operationName = plan.operationName == null
+        ? 'null'
+        : _dartString(plan.operationName!);
+    String convert() => '(json) => ${types.deserialize(t!, 'json', m)}';
+
+    if (isSubscription) {
+      final map = plan.kind == _ResultKind.response
+          ? '_result.toResponse($field, ${convert()})'
+          : '_result.unwrap($field, ${convert()}, '
+                'nullable: ${TypeHelper.isNullable(t!)})';
+      body
+        ..writeln('return GqlRuntime.subscribe(')
+        ..writeln('subscriptionTransport,')
+        ..writeln('document: ${m.name}Document,')
+        ..writeln('operationName: $operationName,')
+        ..writeln('variables: _variables,')
+        ..writeln(').map((_result) => $map);');
+    } else {
+      _writeHttpCall(body, m, plan, operationName, preflight);
+      switch (plan.kind) {
+        case _ResultKind.none:
+          body.writeln('_result.ensureNoErrors();');
+        case _ResultKind.unwrap:
+          body.writeln(
+            'return _result.unwrap($field, ${convert()}, '
+            'nullable: ${TypeHelper.isNullable(t!)});',
+          );
+        case _ResultKind.response:
+          body.writeln('return _result.toResponse($field, ${convert()});');
+      }
+    }
+
+    Parameter param(FormalParameterElement p) => Parameter(
+      (b) => b
+        ..name = p.name!
+        ..type = refer(_typeCode(p.type))
+        ..named = p.isNamed
+        ..required = p.isRequiredNamed
+        ..defaultTo = p.defaultValueCode == null
+            ? null
+            : Code(p.defaultValueCode!),
+    );
+
+    return Method(
+      (b) => b
+        ..annotations.add(refer('override'))
+        ..name = m.name
+        ..returns = refer(_typeCode(m.returnType))
+        ..modifier = isSubscription ? null : MethodModifier.async
+        ..requiredParameters.addAll(
+          m.formalParameters.where((p) => p.isRequiredPositional).map(param),
+        )
+        ..optionalParameters.addAll(
+          m.formalParameters.where((p) => !p.isRequiredPositional).map(param),
+        )
+        ..body = Code(body.toString()),
+    );
+  }
+
+  void _writeHttpCall(
+    StringBuffer body,
+    MethodElement m,
+    _Plan plan,
+    String operationName,
+    bool preflight,
+  ) {
     final staticHeaders = _mapLiteral(
       headersChecker.firstAnnotationOf(m)?.getField('value'),
     );
@@ -401,9 +600,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       ..writeln('_dio,')
       ..writeln('baseUrl: baseUrl,')
       ..writeln('document: ${m.name}Document,')
-      ..writeln(
-        'operationName: ${plan.operationName == null ? 'null' : _dartString(plan.operationName!)},',
-      )
+      ..writeln('operationName: $operationName,')
       ..writeln("operationType: '${plan.opType}',")
       ..writeln('variables: _variables,');
     if (hasHeaders) body.writeln('headers: _headers,');
@@ -417,48 +614,6 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }
     if (!preflight) body.writeln('uploadPreflightHeader: false,');
     body.writeln(');');
-
-    final field = _dartString(plan.field);
-    final t = plan.resultType;
-    switch (plan.kind) {
-      case _ResultKind.none:
-        body.writeln('_result.ensureNoErrors();');
-      case _ResultKind.unwrap:
-        final convert = types.deserialize(t!, 'json', m);
-        final nullable = TypeHelper.isNullable(t);
-        body.writeln(
-          'return _result.unwrap($field, (json) => $convert, nullable: $nullable);',
-        );
-      case _ResultKind.response:
-        final convert = types.deserialize(t!, 'json', m);
-        body.writeln('return _result.toResponse($field, (json) => $convert);');
-    }
-
-    Parameter param(FormalParameterElement p) => Parameter(
-      (b) => b
-        ..name = p.name!
-        ..type = refer(_typeCode(p.type))
-        ..named = p.isNamed
-        ..required = p.isRequiredNamed
-        ..defaultTo = p.defaultValueCode == null
-            ? null
-            : Code(p.defaultValueCode!),
-    );
-
-    return Method(
-      (b) => b
-        ..annotations.add(refer('override'))
-        ..name = m.name
-        ..returns = refer(_typeCode(m.returnType))
-        ..modifier = MethodModifier.async
-        ..requiredParameters.addAll(
-          m.formalParameters.where((p) => p.isRequiredPositional).map(param),
-        )
-        ..optionalParameters.addAll(
-          m.formalParameters.where((p) => !p.isRequiredPositional).map(param),
-        )
-        ..body = Code(body.toString()),
-    );
   }
 
   /// Dart source for [t], keeping typedef names such as `ProgressCallback`.
@@ -532,8 +687,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
 enum _ResultKind { none, unwrap, response }
 
 class _Variable {
-  _Variable(this.name, this.param, this.type);
+  _Variable(this.name, this.argName, this.path, this.param, this.type);
   final String name;
+  final String argName;
+  final String? path;
   final FormalParameterElement param;
   final String? type;
 }

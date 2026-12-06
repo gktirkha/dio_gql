@@ -81,6 +81,23 @@ class Mutation extends GraphQLOperation {
     : super._(field, name: name, file: file);
 }
 
+/// A GraphQL subscription. The method must return a `Stream`.
+///
+/// Subscriptions use the `SubscriptionTransport` passed to the API's
+/// factory, not Dio.
+class Subscription extends GraphQLOperation {
+  /// Generates a subscription selecting the root [field].
+  const Subscription(String super.field, {super.name}) : super._();
+
+  /// Uses a hand-written [document].
+  const Subscription.document(String document, {String? field, String? name})
+    : super._(field, name: name, document: document);
+
+  /// Uses the document in [file] (relative to the package root).
+  const Subscription.file(String file, {String? field, String? name})
+    : super._(field, name: name, file: file);
+}
+
 /// Customizes how a method parameter becomes a GraphQL variable.
 ///
 /// Parameters without another dio_graphql annotation are variables even
@@ -89,16 +106,142 @@ class Mutation extends GraphQLOperation {
 /// ```dart
 /// Future<User> getUser(@Arg(type: 'ID!') String id);
 /// ```
+///
+/// With [path], the argument goes on a nested field instead of the root
+/// field. The path uses response keys (JSON names), starting below the root:
+///
+/// ```dart
+/// @Query('user')
+/// Future<User> getUser(
+///   @Arg(type: 'ID!') String id,
+///   @Arg(path: 'posts', name: 'first') int postLimit, // posts(first: $postLimit)
+/// );
+/// ```
 class Arg {
   /// Creates an [Arg] annotation.
-  const Arg({this.name, this.type});
+  const Arg({this.name, this.type, this.path});
 
-  /// Variable and argument name. Defaults to the parameter name.
+  /// Argument name. Defaults to the parameter name. Without [path] it is
+  /// also the variable name; with [path] the variable is the parameter name.
   final String? name;
 
   /// GraphQL type, such as `ID!` or `[String!]`. Defaults to a type
   /// inferred from the Dart type.
   final String? type;
+
+  /// Dotted path of the nested field that takes this argument, such as
+  /// `posts` or `posts.comments`.
+  final String? path;
+}
+
+/// Static arguments for a model field.
+///
+/// Values may be `String`, `num`, `bool`, `null`, lists, maps, [GqlEnum] and
+/// [GqlVar]:
+///
+/// ```dart
+/// @GqlArgs({'first': 10, 'orderBy': GqlEnum('CREATED_DESC')})
+/// required List<Post> posts,
+/// ```
+class GqlArgs {
+  /// Creates a [GqlArgs] annotation.
+  const GqlArgs(this.args);
+
+  /// Argument names and values.
+  final Map<String, Object?> args;
+}
+
+/// A GraphQL enum value in [GqlArgs], printed without quotes.
+class GqlEnum {
+  /// Creates a [GqlEnum].
+  const GqlEnum(this.value);
+
+  /// The enum value, such as `CREATED_DESC`.
+  final String value;
+}
+
+/// A reference to an operation variable in [GqlArgs], such as
+/// `GqlVar('first')` for `$first`. The variable must be a method parameter.
+class GqlVar {
+  /// Creates a [GqlVar].
+  const GqlVar(this.name);
+
+  /// Variable name without `$`.
+  final String name;
+}
+
+/// Selects a different GraphQL field and aliases it to this field's JSON
+/// key:
+///
+/// ```dart
+/// @GqlAlias('avatar')
+/// @GqlArgs({'size': 64})
+/// String? smallAvatar, // smallAvatar: avatar(size: 64)
+/// ```
+class GqlAlias {
+  /// Creates a [GqlAlias] annotation.
+  const GqlAlias(this.field);
+
+  /// The GraphQL field to select.
+  final String field;
+}
+
+/// Leaves a model field out of generated selections. The field must be
+/// nullable or have a default value.
+class GqlIgnore {
+  /// Creates a [GqlIgnore] annotation.
+  const GqlIgnore();
+}
+
+/// Allows a recursive model field, such as `User? manager` inside `User`.
+///
+/// The model may repeat [maxDepth] more times below the first occurrence;
+/// deeper levels leave the field out, so it must be nullable or have a
+/// default value.
+class GqlRecursion {
+  /// Creates a [GqlRecursion] annotation.
+  const GqlRecursion({this.maxDepth = 1});
+
+  /// How many nested repeats to select.
+  final int maxDepth;
+}
+
+/// Adds `@include(if: $variable)` to a model field. [variable] must be a
+/// `bool` parameter of every method whose result contains the field.
+class GqlInclude {
+  /// Creates a [GqlInclude] annotation.
+  const GqlInclude(this.variable);
+
+  /// Variable name without `$`.
+  final String variable;
+}
+
+/// Adds `@skip(if: $variable)` to a model field. See [GqlInclude].
+class GqlSkipIf {
+  /// Creates a [GqlSkipIf] annotation.
+  const GqlSkipIf(this.variable);
+
+  /// Variable name without `$`.
+  final String variable;
+}
+
+/// Selects a model through a named fragment that is reused across
+/// operations:
+///
+/// ```dart
+/// @GqlFragment() // fragment UserFields on User { ... }
+/// @freezed
+/// abstract class User with _$User { ... }
+/// ```
+class GqlFragment {
+  /// Creates a [GqlFragment] annotation.
+  const GqlFragment({this.name, this.on});
+
+  /// Fragment name. Defaults to `<ClassName>Fields`.
+  final String? name;
+
+  /// GraphQL type condition. Defaults to the class name.
+  final String? on;
 }
 
 /// Sends the parameter's value as an HTTP header.

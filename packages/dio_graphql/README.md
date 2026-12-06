@@ -57,26 +57,38 @@ dev_dependencies:
 dart run build_runner build
 ```
 
-## Features (v0.1)
+## Features
 
 - **Your Dio instance.** Interceptors, timeouts and adapters all apply.
   Endpoint: factory `baseUrl` → `@GraphQLApi(baseUrl:)` → `dio.options.baseUrl`.
 - **Queries from models:** freezed factory parameters or json_serializable
   fields, `@JsonKey(name:)`, `includeFromJson: false`, `FieldRename`, nested
   classes and lists.
+- **Unions and interfaces** from freezed unions (`__typename` + inline
+  fragments), and **named fragments** with `@GqlFragment`.
+- **Field control:** `@GqlArgs`, `@GqlAlias`, `@GqlIgnore`,
+  `@GqlRecursion`, `@GqlInclude` / `@GqlSkipIf`, and nested arguments with
+  `@Arg(path:)`.
 - **Variables from parameters.** GraphQL types are inferred
   (`String` → `String!`, `int?` → `Int`, `List<Role>` → `[Role!]!`, input
-  classes → their name); set one with `@Arg(type: 'ID!')`. Variables also
-  rename with `@Arg(name:)`. Enums use `@JsonValue` / `@JsonEnum` values.
+  classes → their name); custom scalars via the `scalars` builder option, or
+  `@Arg(type: 'ID!')`.
 - **Results:** `Future<T>` throws `GraphQLException`; `Future<GqlResponse<T>>`
   keeps errors and partial data; `Future<void>` only checks for errors.
+- **Subscriptions:** `@Subscription` → `Stream<T>` over `WebSocketTransport`
+  (`graphql-transport-ws` or legacy), with reconnect and `connectionParams`.
+- **Pagination:** `Connection<T>` results and fields, and `Pager<T>`.
 - **File uploads** with `GqlUpload`, as a parameter or inside input classes,
   sent with the GraphQL multipart request spec.
 - **Hand-written documents** when you need them: `@Query.document('...')` or
   `@Query.file('lib/graphql/search.graphql')`.
 - **Interceptor-friendly:** `RequestOptions.extra` carries
-  `GqlExtra.operationName`, `GqlExtra.operationType`, `GqlExtra.hasUploads`.
+  `GqlExtra.operationName`, `GqlExtra.operationType`, `GqlExtra.hasUploads`;
+  `GqlErrorInterceptor` sends GraphQL errors through `onError`.
 - `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`, `@SendProgress`,
   `@ReceiveProgress`.
+
+Guides: [cookbook](../../docs/cookbook.md),
+[migrating from retrofit](../../docs/migrating-from-retrofit.md).
 
 See the [example](../../example) and the [ROADMAP](../../ROADMAP.md).

@@ -10,7 +10,7 @@ class GqlResponse<T> {
   const GqlResponse({
     required this.data,
     required this.errors,
-    required this.response,
+    this.response,
     this.extensions,
   });
 
@@ -23,8 +23,8 @@ class GqlResponse<T> {
   /// The response's `extensions`.
   final Map<String, dynamic>? extensions;
 
-  /// The HTTP response.
-  final Response<dynamic> response;
+  /// The HTTP response, or `null` for subscription events.
+  final Response<dynamic>? response;
 
   /// Whether the response has errors.
   bool get hasErrors => errors.isNotEmpty;

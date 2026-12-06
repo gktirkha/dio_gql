@@ -133,6 +133,61 @@ void main() {
     expect(run, throwsA(isA<DioException>()));
   });
 
+  group('GqlErrorInterceptor', () {
+    setUp(() {
+      adapter.body = {
+        'data': null,
+        'errors': [
+          {
+            'message': 'expired',
+            'extensions': {'code': 'UNAUTHENTICATED'},
+          },
+        ],
+      };
+    });
+
+    test('routes GraphQL errors through onError', () async {
+      DioException? seen;
+      dio.interceptors.addAll([
+        GqlErrorInterceptor(),
+        InterceptorsWrapper(
+          onError: (e, h) {
+            seen = e;
+            h.next(e);
+          },
+        ),
+      ]);
+      final result = await run();
+      expect(seen?.error, isA<GraphQLException>());
+      expect(result.errors.single.code, 'UNAUTHENTICATED');
+      expect(result.dioException, same(seen));
+    });
+
+    test('a retrying interceptor can resolve with a new response', () async {
+      dio.interceptors.addAll([
+        GqlErrorInterceptor(),
+        InterceptorsWrapper(
+          onError: (e, h) async {
+            adapter.body = {
+              'data': {
+                'user': {'id': '2'},
+              },
+            };
+            h.resolve(await dio.fetch<dynamic>(e.requestOptions));
+          },
+        ),
+      ]);
+      final result = await run();
+      expect(result.unwrap('user', (j) => j, nullable: false), {'id': '2'});
+    });
+
+    test('ignores non-GraphQL requests', () async {
+      dio.interceptors.add(GqlErrorInterceptor());
+      final r = await dio.get<dynamic>('/plain');
+      expect(r.statusCode, 200);
+    });
+  });
+
   group('uploads', () {
     test('sends multipart per spec with preflight header', () async {
       final file = GqlUpload.fromBytes([1, 2, 3], filename: 'a.png');

@@ -1,0 +1,435 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'feed_api.dart';
+
+// **************************************************************************
+// GraphQLApiGenerator
+// **************************************************************************
+
+// ignore_for_file: no_leading_underscores_for_local_identifiers
+class _FeedApi implements FeedApi {
+  _FeedApi(this._dio, {this.baseUrl, this.subscriptionTransport});
+
+  final Dio _dio;
+
+  /// GraphQL endpoint; `null` uses `dio.options.baseUrl`.
+  String? baseUrl;
+
+  /// Delivers subscription results.
+  SubscriptionTransport? subscriptionTransport;
+
+  /// GraphQL document sent by [article].
+  static const String articleDocument = r'''query Article($id: ID!, $withComments: Boolean!, $followerLimit: Int) {
+  article(id: $id) {
+    id
+    title
+    author {
+      ...AuthorFields
+    }
+    thumbnail: cover(size: SMALL)
+    comments @include(if: $withComments) {
+      id
+      body
+      author {
+        ...AuthorFields
+      }
+      replies {
+        id
+        body
+        author {
+          ...AuthorFields
+        }
+      }
+    }
+    media {
+      runtimeType: __typename
+      ... on Photo {
+        url
+        width
+      }
+      ... on Video {
+        url
+        duration_ms
+      }
+    }
+    publishedAt
+    followers(first: $followerLimit) {
+      edges {
+        cursor
+        node {
+          ...AuthorFields
+        }
+      }
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
+  /// GraphQL document sent by [articles].
+  static const String articlesDocument =
+      r'''query Articles($first: Int, $after: String, $withComments: Boolean!) {
+  articles(first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        id
+        title
+        author {
+          ...AuthorFields
+        }
+        thumbnail: cover(size: SMALL)
+        comments @include(if: $withComments) {
+          id
+          body
+          author {
+            ...AuthorFields
+          }
+          replies {
+            id
+            body
+            author {
+              ...AuthorFields
+            }
+          }
+        }
+        media {
+          runtimeType: __typename
+          ... on Photo {
+            url
+            width
+          }
+          ... on Video {
+            url
+            duration_ms
+          }
+        }
+        publishedAt
+        followers {
+          edges {
+            cursor
+            node {
+              ...AuthorFields
+            }
+          }
+          pageInfo {
+            hasNextPage
+            hasPreviousPage
+            startCursor
+            endCursor
+          }
+        }
+      }
+    }
+    pageInfo {
+      hasNextPage
+      hasPreviousPage
+      startCursor
+      endCursor
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
+  /// GraphQL document sent by [articlesSince].
+  static const String articlesSinceDocument =
+      r'''query ArticlesSince($since: DateTime!, $withComments: Boolean!) {
+  articlesSince(since: $since) {
+    id
+    title
+    author {
+      ...AuthorFields
+    }
+    thumbnail: cover(size: SMALL)
+    comments @include(if: $withComments) {
+      id
+      body
+      author {
+        ...AuthorFields
+      }
+      replies {
+        id
+        body
+        author {
+          ...AuthorFields
+        }
+      }
+    }
+    media {
+      runtimeType: __typename
+      ... on Photo {
+        url
+        width
+      }
+      ... on Video {
+        url
+        duration_ms
+      }
+    }
+    publishedAt
+    followers {
+      edges {
+        cursor
+        node {
+          ...AuthorFields
+        }
+      }
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
+  /// GraphQL document sent by [search].
+  static const String searchDocument = r'''query Search($term: String!) {
+  search(term: $term) {
+    __typename
+    ... on User {
+      id
+      name
+    }
+    ... on Article {
+      id
+      title
+    }
+  }
+}''';
+
+  /// GraphQL document sent by [commentAdded].
+  static const String commentAddedDocument =
+      r'''subscription CommentAdded($articleId: ID!) {
+  commentAdded(articleId: $articleId) {
+    id
+    body
+    author {
+      ...AuthorFields
+    }
+    replies {
+      id
+      body
+      author {
+        ...AuthorFields
+      }
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
+  /// GraphQL document sent by [articlePublished].
+  static const String articlePublishedDocument =
+      r'''subscription ArticlePublished($withComments: Boolean!) {
+  articlePublished {
+    id
+    title
+    author {
+      ...AuthorFields
+    }
+    thumbnail: cover(size: SMALL)
+    comments @include(if: $withComments) {
+      id
+      body
+      author {
+        ...AuthorFields
+      }
+      replies {
+        id
+        body
+        author {
+          ...AuthorFields
+        }
+      }
+    }
+    media {
+      runtimeType: __typename
+      ... on Photo {
+        url
+        width
+      }
+      ... on Video {
+        url
+        duration_ms
+      }
+    }
+    publishedAt
+    followers {
+      edges {
+        cursor
+        node {
+          ...AuthorFields
+        }
+      }
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
+  @override
+  Future<Article> article(
+    String id, {
+    bool withComments = false,
+    int? followerLimit,
+  }) async {
+    final _variables = <String, dynamic>{
+      'id': id,
+      'withComments': withComments,
+      if (followerLimit != null) 'followerLimit': followerLimit,
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: articleDocument,
+      operationName: 'Article',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'article',
+      (json) => Article.fromJson(json as Map<String, dynamic>),
+      nullable: false,
+    );
+  }
+
+  @override
+  Future<Connection<Article>> articles({
+    int? first,
+    String? after,
+    bool withComments = false,
+  }) async {
+    final _variables = <String, dynamic>{
+      if (first != null) 'first': first,
+      if (after != null) 'after': after,
+      'withComments': withComments,
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: articlesDocument,
+      operationName: 'Articles',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'articles',
+      (json) => Connection.fromJson(
+        json as Map<String, dynamic>,
+        (v0) => Article.fromJson(v0 as Map<String, dynamic>),
+      ),
+      nullable: false,
+    );
+  }
+
+  @override
+  Future<List<Article>> articlesSince(
+    DateTime since, {
+    bool withComments = false,
+  }) async {
+    final _variables = <String, dynamic>{
+      'since': since.toIso8601String(),
+      'withComments': withComments,
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: articlesSinceDocument,
+      operationName: 'ArticlesSince',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'articlesSince',
+      (json) => (json as List)
+          .map((v0) => Article.fromJson(v0 as Map<String, dynamic>))
+          .toList(),
+      nullable: false,
+    );
+  }
+
+  @override
+  Future<List<SearchResult>> search(String term) async {
+    final _variables = <String, dynamic>{'term': term};
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: searchDocument,
+      operationName: 'Search',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'search',
+      (json) => (json as List)
+          .map((v0) => SearchResult.fromJson(v0 as Map<String, dynamic>))
+          .toList(),
+      nullable: false,
+    );
+  }
+
+  @override
+  Stream<Comment> commentAdded(String articleId) {
+    final _variables = <String, dynamic>{'articleId': articleId};
+    return GqlRuntime.subscribe(
+      subscriptionTransport,
+      document: commentAddedDocument,
+      operationName: 'CommentAdded',
+      variables: _variables,
+    ).map(
+      (_result) => _result.unwrap(
+        'commentAdded',
+        (json) => Comment.fromJson(json as Map<String, dynamic>),
+        nullable: false,
+      ),
+    );
+  }
+
+  @override
+  Stream<GqlResponse<Article>> articlePublished({bool withComments = false}) {
+    final _variables = <String, dynamic>{'withComments': withComments};
+    return GqlRuntime.subscribe(
+      subscriptionTransport,
+      document: articlePublishedDocument,
+      operationName: 'ArticlePublished',
+      variables: _variables,
+    ).map(
+      (_result) => _result.toResponse(
+        'articlePublished',
+        (json) => Article.fromJson(json as Map<String, dynamic>),
+      ),
+    );
+  }
+}

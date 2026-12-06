@@ -107,3 +107,84 @@ const freezedChecker = TypeChecker.typeNamedLiterally(
   'Freezed',
   inPackage: 'freezed_annotation',
 );
+
+/// `@Subscription`.
+const subscriptionChecker = TypeChecker.typeNamedLiterally(
+  'Subscription',
+  inPackage: _dg,
+);
+
+/// `@GqlArgs`.
+const gqlArgsChecker = TypeChecker.typeNamedLiterally(
+  'GqlArgs',
+  inPackage: _dg,
+);
+
+/// `GqlEnum`.
+const gqlEnumChecker = TypeChecker.typeNamedLiterally(
+  'GqlEnum',
+  inPackage: _dg,
+);
+
+/// `GqlVar`.
+const gqlVarChecker = TypeChecker.typeNamedLiterally('GqlVar', inPackage: _dg);
+
+/// `@GqlAlias`.
+const gqlAliasChecker = TypeChecker.typeNamedLiterally(
+  'GqlAlias',
+  inPackage: _dg,
+);
+
+/// `@GqlIgnore`.
+const gqlIgnoreChecker = TypeChecker.typeNamedLiterally(
+  'GqlIgnore',
+  inPackage: _dg,
+);
+
+/// `@GqlRecursion`.
+const gqlRecursionChecker = TypeChecker.typeNamedLiterally(
+  'GqlRecursion',
+  inPackage: _dg,
+);
+
+/// `@GqlInclude`.
+const gqlIncludeChecker = TypeChecker.typeNamedLiterally(
+  'GqlInclude',
+  inPackage: _dg,
+);
+
+/// `@GqlSkipIf`.
+const gqlSkipIfChecker = TypeChecker.typeNamedLiterally(
+  'GqlSkipIf',
+  inPackage: _dg,
+);
+
+/// `@GqlFragment`.
+const gqlFragmentChecker = TypeChecker.typeNamedLiterally(
+  'GqlFragment',
+  inPackage: _dg,
+);
+
+/// `Connection`.
+const connectionChecker = TypeChecker.typeNamedLiterally(
+  'Connection',
+  inPackage: _dg,
+);
+
+/// `SubscriptionTransport`.
+const subscriptionTransportChecker = TypeChecker.typeNamedLiterally(
+  'SubscriptionTransport',
+  inPackage: _dg,
+);
+
+/// freezed `@FreezedUnionValue`.
+const freezedUnionValueChecker = TypeChecker.typeNamedLiterally(
+  'FreezedUnionValue',
+  inPackage: 'freezed_annotation',
+);
+
+/// freezed `@Default`.
+const freezedDefaultChecker = TypeChecker.typeNamedLiterally(
+  'Default',
+  inPackage: 'freezed_annotation',
+);

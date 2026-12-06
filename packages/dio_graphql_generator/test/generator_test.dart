@@ -95,6 +95,177 @@ abstract class Api {
     expect(r.output, contains(r'mutation Upload($file: File!)'));
   });
 
+  group('v0.2 selections', () {
+    test('field args, alias, ignore, include and nested path args', () async {
+      final r = await generate('''
+class Post {
+  Post();
+  factory Post.fromJson(Map<String, dynamic> json) => Post();
+  final String id = '';
+}
+
+class Profile {
+  Profile();
+  factory Profile.fromJson(Map<String, dynamic> json) => Profile();
+  final String id = '';
+  @GqlAlias('avatar')
+  @GqlArgs({'size': 64, 'format': GqlEnum('WEBP'), 'tags': ['a'], 'q': GqlVar('q')})
+  final String? smallAvatar = null;
+  @GqlIgnore()
+  final bool? selected = null;
+  @GqlInclude('withPosts')
+  final List<Post>? posts = null;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('profile')
+  Future<Profile> profile(
+    @Arg(type: 'ID!') String id,
+    String q,
+    bool withPosts,
+    @Arg(path: 'posts', name: 'first') int postLimit,
+  );
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains(r'''
+query Profile($id: ID!, $q: String!, $withPosts: Boolean!, $postLimit: Int!) {
+  profile(id: $id) {
+    id
+    smallAvatar: avatar(size: 64, format: WEBP, tags: ["a"], q: $q)
+    posts(first: $postLimit) @include(if: $withPosts) {
+      id
+    }
+  }
+}'''),
+      );
+    });
+
+    test('named fragments and connections', () async {
+      final r = await generate('''
+@GqlFragment(name: 'UserParts', on: 'User')
+class Person {
+  Person();
+  factory Person.fromJson(Map<String, dynamic> json) => Person();
+  final String id = '';
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('people')
+  Future<Connection<Person>> people({int? first, String? after});
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains(r'''
+query People($first: Int, $after: String) {
+  people(first: $first, after: $after) {
+    edges {
+      cursor
+      node {
+        ...UserParts
+      }
+    }
+    pageInfo {
+      hasNextPage
+      hasPreviousPage
+      startCursor
+      endCursor
+    }
+  }
+}
+
+fragment UserParts on User {
+  id
+}'''),
+      );
+      expect(r.output, contains('Connection.fromJson('));
+    });
+
+    test('GqlRecursion limits recursive models', () async {
+      final r = await generate('''
+class Node {
+  Node();
+  factory Node.fromJson(Map<String, dynamic> json) => Node();
+  final String id = '';
+  @GqlRecursion(maxDepth: 1)
+  final Node? parent = null;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Query('node')
+  Future<Node> node();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains('''
+  node {
+    id
+    parent {
+      id
+    }
+  }'''),
+      );
+    });
+
+    test('custom scalars option maps variable types', () async {
+      final r = await generate(
+        '''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Query('tags')
+  Future<List<Tag>> tags(DateTime since, Map<String, dynamic>? filter);
+}
+''',
+        config: {
+          'scalars': {'DateTime': 'DateTime', 'Map': 'JSON'},
+        },
+      );
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains(r'query Tags($since: DateTime!, $filter: JSON)'),
+      );
+      expect(r.output, contains("'since': since.toIso8601String()"));
+    });
+
+    test('subscriptions return mapped streams', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {SubscriptionTransport? subscriptionTransport}) = _Api;
+  @Subscription('tagAdded')
+  Stream<Tag> tagAdded(String room);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, contains(r'subscription TagAdded($room: String!)'));
+      expect(
+        r.output,
+        contains('SubscriptionTransport? subscriptionTransport;'),
+      );
+      expect(r.output, contains('return GqlRuntime.subscribe('));
+      expect(
+        r.output,
+        isNot(contains('Stream<Tag> tagAdded(String room) async')),
+      );
+    });
+  });
+
   group('build errors', () {
     Future<void> expectError(String api, String message) async {
       final r = await generate(api);
@@ -158,7 +329,7 @@ abstract class Api {
   factory Api(Dio dio) = _Api;
   Future<List<Tag>> tags();
 }
-''', 'need @Query or @Mutation'),
+''', 'need @Query, @Mutation or @Subscription'),
     );
 
     test(
@@ -207,6 +378,89 @@ abstract class Api {
   Future<Tag> tags();
 }
 ''', 'Pass `field:`'),
+    );
+    test(
+      'subscription must return a Stream',
+      () => expectError('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Subscription('tags')
+  Future<Tag> tags();
+}
+''', '@Subscription methods must return a Stream'),
+    );
+
+    test(
+      'subscription cannot use headers',
+      () => expectError('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Subscription('tags')
+  Stream<Tag> tags(@Header('X') String x);
+}
+''', 'Subscriptions do not use Dio'),
+    );
+
+    test(
+      'subscription cannot send uploads',
+      () => expectError('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Subscription('tags')
+  Stream<Tag> tags(List<GqlUpload> files);
+}
+''', 'Subscriptions cannot send file uploads'),
+    );
+
+    test(
+      'directive variable without parameter',
+      () => expectError('''
+class Box {
+  Box();
+  factory Box.fromJson(Map<String, dynamic> json) => Box();
+  @GqlInclude('withTags')
+  final List<Tag>? tags = null;
+}
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Query('box')
+  Future<Box> box();
+}
+''', r'uses the variable `$withTags`'),
+    );
+
+    test(
+      'ignored field must be nullable',
+      () => expectError('''
+class Box {
+  Box(this.id);
+  factory Box.fromJson(Map<String, dynamic> json) => Box('');
+  @GqlIgnore()
+  final String id;
+}
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Query('box')
+  Future<Box> box();
+}
+''', 'must be nullable or have a default value'),
+    );
+
+    test(
+      'unknown @Arg path',
+      () => expectError('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+  @Query('tags')
+  Future<List<Tag>> tags(@Arg(path: 'nope') int n);
+}
+''', 'no field `nope` in the selection'),
     );
   });
 }
