@@ -4,11 +4,11 @@
 
 ```yaml
 dependencies:
-  dio_graphql: ^0.0.1
+  dio_graphql: ^0.0.2
 
 dev_dependencies:
   build_runner: any
-  dio_graphql_generator: ^0.0.1
+  dio_graphql_generator: ^0.0.2
 ```
 
 ## Options
