@@ -101,13 +101,7 @@ Future<void> main(List<String> args) async {
     }
   }
   for (final dir in _generateDirs) {
-    _run(_dart, [
-      ..._dartPrefix,
-      'run',
-      'build_runner',
-      'build',
-      '--delete-conflicting-outputs',
-    ], dir: dir);
+    _run(_dart, [..._dartPrefix, 'run', 'build_runner', 'build'], dir: dir);
   }
   _ensureClean('Generated code is out of date. Commit the regenerated files.');
   _run(_dart, [..._dartPrefix, 'format', '--set-exit-if-changed', '.']);

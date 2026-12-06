@@ -60,6 +60,7 @@ melos:
         Check, tag (<package>-v<version>), push and publish every package
         whose pubspec version is not on pub.dev yet. See tool/release.dart.
       run: dart run tool/release.dart
+      stdio: inherit
 
     release:dry:
       description: Run the release checks and `pub publish --dry-run` only.
