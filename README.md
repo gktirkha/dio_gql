@@ -1,39 +1,26 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# dio_graphql
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Retrofit-style typed GraphQL client for [Dio](https://pub.dev/packages/dio).
+Write models, annotate an API class, and get generated GraphQL operations and Dio calls.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Packages
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+| Package | Description |
+|---|---|
+| [`dio_graphql`](packages/dio_graphql) | Runtime and annotations |
+| [`dio_graphql_generator`](packages/dio_graphql_generator) | `build_runner` code generator |
 
-## Features
+## Development
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+This repo is a [Dart pub workspace](https://dart.dev/tools/pub/workspaces)
+managed with [melos](https://melos.invertase.dev). Scripts live under the
+`melos:` key in the root `pubspec.yaml`.
 
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
-
-```dart
-const like = 'sample';
+```bash
+dart pub global activate melos   # once
+melos bootstrap                  # resolve all packages
+melos run check                  # format:check + analyze + test
+melos run generate               # build_runner where used
 ```
 
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+See [ROADMAP.md](ROADMAP.md) for planned features.

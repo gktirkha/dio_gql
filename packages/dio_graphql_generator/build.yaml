@@ -1,0 +1,8 @@
+builders:
+  dio_graphql:
+    import: "package:dio_graphql_generator/builder.dart"
+    builder_factories: ["dioGraphqlBuilder"]
+    build_extensions: { ".dart": [".dio_graphql.g.part"] }
+    auto_apply: dependents
+    build_to: cache
+    applies_builders: ["source_gen|combining_builder"]
