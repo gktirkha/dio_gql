@@ -71,6 +71,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         if (m.isAbstract && !m.isStatic) (m, await _plan(m, types, buildStep)),
     ];
     final hasSubscriptions = plans.any((p) => p.$2.opType == 'subscription');
+    final nullAware = _supportsNullAwareElements(element.library);
 
     final cls = Class(
       (c) => c
@@ -140,13 +141,19 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
           ),
         )
         ..methods.addAll([
-          for (final (m, plan) in plans) _emitMethod(m, plan, types, preflight),
+          for (final (m, plan) in plans)
+            _emitMethod(m, plan, types, preflight, nullAware),
         ]),
     );
 
     final emitter = DartEmitter(useNullSafetySyntax: true);
-    return '// ignore_for_file: no_leading_underscores_for_local_identifiers, '
-        'use_null_aware_elements\n'
+    // Below Dart 3.10 maps keep `if (x != null)` entries, which the
+    // use_null_aware_elements lint reports from Dart 3.8 on.
+    final ignores = [
+      'no_leading_underscores_for_local_identifiers',
+      if (!nullAware) 'use_null_aware_elements',
+    ];
+    return '// ignore_for_file: ${ignores.join(', ')}\n'
         '${cls.accept(emitter)}';
   }
 
@@ -470,11 +477,34 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
 
   // --- emission -------------------------------------------------------------
 
+  /// Whether [library] can use null-aware map entries (`'k': ?v`).
+  ///
+  /// Uses the library's language version, set by its package's SDK lower
+  /// bound or a `// @dart=` comment, not the SDK that runs the build.
+  static bool _supportsNullAwareElements(LibraryElement library) {
+    final v = library.languageVersion.effective;
+    return v.major > 3 || (v.major == 3 && v.minor >= 10);
+  }
+
+  /// A map entry for the nullable variable [name], left out when it is null.
+  ///
+  /// [value] is [name] converted for sending. A null-aware entry needs
+  /// [value] to be [name] itself, so converted values keep the `if` form.
+  static String _nullableEntry(
+    String key,
+    String name,
+    String value,
+    bool nullAware,
+  ) => nullAware && value == name
+      ? '$key: ?$name,'
+      : 'if ($name != null) $key: $value,';
+
   Method _emitMethod(
     MethodElement m,
     _Plan plan,
     TypeHelper types,
     bool preflight,
+    bool nullAware,
   ) {
     final body = StringBuffer();
     final isSubscription = plan.opType == 'subscription';
@@ -485,7 +515,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       final pname = p.name!;
       if (TypeHelper.isNullable(p.type)) {
         final value = types.serializeNonNull(p.type, pname);
-        body.writeln("if ($pname != null) '${v.name}': $value,");
+        body.writeln(_nullableEntry("'${v.name}'", pname, value, nullAware));
       } else {
         body.writeln("'${v.name}': ${types.serialize(p.type, pname)},");
       }
@@ -512,7 +542,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..writeln('variables: _variables,')
         ..writeln(').map((_result) => $map);');
     } else {
-      _writeHttpCall(body, m, plan, operationName, preflight);
+      _writeHttpCall(body, m, plan, operationName, preflight, nullAware);
       switch (plan.kind) {
         case _ResultKind.none:
           body.writeln('_result.ensureNoErrors();');
@@ -559,6 +589,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     _Plan plan,
     String operationName,
     bool preflight,
+    bool nullAware,
   ) {
     final staticHeaders = _mapLiteral(
       headersChecker.firstAnnotationOf(m)?.getField('value'),
@@ -574,7 +605,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         final key = _dartString(e.key);
         body.writeln(
           TypeHelper.isNullable(e.value.type)
-              ? 'if ($pname != null) $key: $pname,'
+              ? _nullableEntry(key, pname, pname, nullAware)
               : '$key: $pname,',
         );
       }

@@ -30,13 +30,14 @@ class Item {
 Future<({String? output, List<String> errors})> generate(
   String api, {
   Map<String, Object> config = const {},
+  String prefix = '',
 }) async {
   final errors = <String>[];
   final readerWriter = TestReaderWriter(rootPackage: 'a');
   await readerWriter.testing.loadIsolateSources();
   final result = await testBuilder(
     dioGraphqlBuilder(BuilderOptions(config)),
-    {'a|lib/api.dart': '$_header\n$_models\n$api'},
+    {'a|lib/api.dart': '$prefix$_header\n$_models\n$api'},
     rootPackage: 'a',
     readerWriter: readerWriter,
     flattenOutput: true,
@@ -74,7 +75,7 @@ query Tags($first: Int) {
   }
 }'''),
       );
-      expect(r.output, contains("if (first != null) 'first': first"));
+      expect(r.output, contains("'first': ?first"));
     },
   );
 
@@ -262,6 +263,58 @@ abstract class Api {
       expect(
         r.output,
         isNot(contains('Stream<Tag> tagAdded(String room) async')),
+      );
+    });
+  });
+
+  group('null-aware map entries', () {
+    const api = '''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags({
+    int? first,
+    @Arg(type: 'DateTime') DateTime? since,
+    @Header('X-Trace') String? trace,
+  });
+}
+''';
+
+    test('Dart 3.10 and newer use null-aware entries', () async {
+      final r = await generate(api);
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains("'first': ?first,"));
+      expect(out, contains("'X-Trace': ?trace"));
+      // A converted value cannot be null-aware.
+      expect(
+        out,
+        contains("if (since != null) 'since': since.toIso8601String()"),
+      );
+      expect(
+        out,
+        contains(
+          '// ignore_for_file: no_leading_underscores_for_local_identifiers\n',
+        ),
+      );
+      expect(out, isNot(contains('use_null_aware_elements')));
+    });
+
+    test('older language versions keep if entries', () async {
+      final r = await generate(api, prefix: '// @dart=3.9\n');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains("if (first != null) 'first': first,"));
+      expect(out, contains("if (trace != null) 'X-Trace': trace"));
+      expect(out, isNot(contains('?first')));
+      expect(
+        out,
+        contains(
+          '// ignore_for_file: no_leading_underscores_for_local_identifiers, '
+          'use_null_aware_elements',
+        ),
       );
     });
   });

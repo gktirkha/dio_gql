@@ -6,7 +6,7 @@ part of 'feed_api.dart';
 // GraphQLApiGenerator
 // **************************************************************************
 
-// ignore_for_file: no_leading_underscores_for_local_identifiers, use_null_aware_elements
+// ignore_for_file: no_leading_underscores_for_local_identifiers
 class _FeedApi implements FeedApi {
   _FeedApi(this._dio, {this.baseUrl, this.subscriptionTransport});
 
@@ -308,7 +308,7 @@ fragment AuthorFields on Author {
     final _variables = <String, dynamic>{
       'id': id,
       'withComments': withComments,
-      if (followerLimit != null) 'followerLimit': followerLimit,
+      'followerLimit': ?followerLimit,
     };
     final _result = await GqlRuntime.execute(
       _dio,
@@ -332,8 +332,8 @@ fragment AuthorFields on Author {
     bool withComments = false,
   }) async {
     final _variables = <String, dynamic>{
-      if (first != null) 'first': first,
-      if (after != null) 'after': after,
+      'first': ?first,
+      'after': ?after,
       'withComments': withComments,
     };
     final _result = await GqlRuntime.execute(

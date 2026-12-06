@@ -6,7 +6,7 @@ part of 'user_api.dart';
 // GraphQLApiGenerator
 // **************************************************************************
 
-// ignore_for_file: no_leading_underscores_for_local_identifiers, use_null_aware_elements
+// ignore_for_file: no_leading_underscores_for_local_identifiers
 class _UserApi implements UserApi {
   _UserApi(this._dio, {this.baseUrl}) {
     baseUrl ??= 'https://api.example.com/graphql';
@@ -205,7 +205,7 @@ fragment UserFields on User {
   @override
   Future<List<User>> listUsers({int? first, List<Role>? roles}) async {
     final _variables = <String, dynamic>{
-      if (first != null) 'first': first,
+      'first': ?first,
       if (roles != null)
         'roles': roles
             .map(
@@ -260,7 +260,7 @@ fragment UserFields on User {
     final _variables = <String, dynamic>{'id': id, 'input': input.toJson()};
     final _headers = <String, dynamic>{
       'X-Client': 'example',
-      if (traceId != null) 'X-Trace-Id': traceId,
+      'X-Trace-Id': ?traceId,
     };
     final _extra = <String, Object?>{'auth': true};
     final _result = await GqlRuntime.execute(
