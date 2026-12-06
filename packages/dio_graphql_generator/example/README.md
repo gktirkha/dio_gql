@@ -1,8 +1,8 @@
 # dio_graphql_generator example
 
-The generator turns an annotated API class into GraphQL documents and Dio
-calls. See [dio_graphql](https://pub.dev/packages/dio_graphql) for the
-annotations, and the
+What the generator writes for one annotated API: the input, the command,
+and the generated code. See [dio_graphql](https://pub.dev/packages/dio_graphql)
+for the annotations, and the
 [example package](https://github.com/gktirkha/dio_gql/tree/master/example)
 for a full, tested project.
 

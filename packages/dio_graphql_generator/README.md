@@ -1,38 +1,108 @@
 # dio_graphql_generator
 
-`build_runner` code generator for [dio_graphql](https://github.com/gktirkha/dio_gql/tree/master/packages/dio_graphql).
+The `build_runner` generator for
+[dio_graphql](https://pub.dev/packages/dio_graphql): typed GraphQL APIs for
+Dio, in the style of retrofit.
+
+It reads classes annotated with `@GraphQLApi` and writes, for each method,
+the GraphQL document built from the return type and the Dio call that sends
+it. The annotations and the runtime live in dio_graphql; see its README for
+the full guide.
+
+## Setup
 
 ```yaml
 dependencies:
+  dio: ^5.11.1
   dio_graphql: ^1.2.1
+  json_annotation: ^4.12.0
 
 dev_dependencies:
-  build_runner: any
+  build_runner: ^2.17.1
   dio_graphql_generator: ^1.2.1
+  json_serializable: ^6.15.2
 ```
+
+Add `part 'your_api.g.dart';` to the file with the API, then run:
+
+```bash
+dart run build_runner build   # or: watch
+```
+
+## What it generates
+
+For this API:
+
+```dart
+@GraphQLApi(baseUrl: 'https://api.example.com/graphql')
+abstract class PostApi {
+  factory PostApi(Dio dio, {String? baseUrl}) = _PostApi;
+
+  @Query('posts')
+  Future<List<Post>> posts({int? first});
+}
+```
+
+`_PostApi` gets:
+
+- a `static const postsDocument` with the query, so you can read or log it:
+
+  ```graphql
+  query Posts($first: Int) {
+    posts(first: $first) {
+      id
+      title
+    }
+  }
+  ```
+
+- a `posts` method that builds the variables (leaving out `null`
+  optionals), sends them through your `Dio` and parses the result with
+  `Post.fromJson`.
 
 ## Options
 
+Set options in your package's `build.yaml`. All are optional:
+
 ```yaml
-# build.yaml
 targets:
   $default:
     builders:
       dio_graphql_generator:dio_graphql:
         options:
-          upload_scalar: Upload # GraphQL scalar used for GqlUpload variables
-          scalars: # Dart type name → GraphQL scalar, for variables and leaves
+          # GraphQL scalar for GqlUpload variables. Default: Upload.
+          upload_scalar: Upload
+          # Dart type name → GraphQL scalar, for variables and leaf fields.
+          # Overrides the built-in String / Int / Float / Boolean mapping.
+          scalars:
             DateTime: DateTime
             Map: JSON
-          recursion_depth: 0 # default @GqlRecursion depth for recursive fields
+          # Default depth for recursive fields without @GqlRecursion.
+          # Default: 0 (a recursive model without it is a build error).
+          recursion_depth: 0
 ```
 
-Problems are reported at build time, for example:
+## Build-time checks
 
-- recursive models without `@GqlRecursion`, or models without `fromJson`
-- variables whose GraphQL type cannot be inferred
-- `@GqlInclude` / `GqlVar` variables with no matching method parameter
-- `@Arg(path:)` pointing at a missing field
-- subscriptions that do not return a `Stream`, or that send uploads or headers
-- hand-written documents with syntax errors, the wrong operation type or
-  undeclared variables
+Mistakes fail the build with a message that points at the code, instead of
+failing at runtime:
+
+- recursive models without `@GqlRecursion` (or `recursion_depth`), and models
+  without `fromJson`
+- variables whose GraphQL type cannot be inferred: add `@Arg(type: '...')`
+- `@GqlInclude`, `@GqlSkipIf` and `GqlVar` variables with no matching method
+  parameter, and `@Arg(path:)` pointing at a missing field
+- subscriptions that do not return a `Stream`, or that send uploads,
+  headers or cancel tokens
+- GET queries or non-multipart content types with file uploads
+- generic models whose `fromJson` / `toJson` converters do not match their
+  type arguments
+- hand-written documents with syntax errors, the wrong operation type,
+  undeclared variables or an unknown root field
+
+## Links
+
+- [dio_graphql](https://pub.dev/packages/dio_graphql): annotations, runtime
+  and the full guide
+- [Cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md)
+- [Example package](https://github.com/gktirkha/dio_gql/tree/master/example)

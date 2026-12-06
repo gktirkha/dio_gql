@@ -1,12 +1,49 @@
 # dio_graphql
 
-Retrofit-style typed GraphQL client for [Dio](https://pub.dev/packages/dio).
+Typed GraphQL APIs for [Dio](https://pub.dev/packages/dio), in the style of
+retrofit.
 
-Write your json_serializable / freezed models, annotate an abstract class,
-and `dio_graphql_generator` writes the GraphQL operation **and** the Dio call.
-You don't write queries: the model is the selection set.
+You write your models and an annotated API class.
+[dio_graphql_generator](https://pub.dev/packages/dio_graphql_generator)
+writes the GraphQL documents and the Dio calls. You never write a query:
+the model you return is the selection set.
+
+- Works with your own `Dio`: your interceptors, timeouts and adapters all apply.
+- Uses your json_serializable or freezed models as they are.
+- Covers queries, mutations, subscriptions, file uploads, unions, fragments
+  and pagination.
+- Adapts to your server: key names, content type, GET, CSRF headers.
+
+## Quick start
+
+### 1. Install
+
+```yaml
+dependencies:
+  dio: ^5.11.1
+  dio_graphql: ^1.2.1
+  freezed_annotation: ^3.1.0
+  json_annotation: ^4.12.0
+
+dev_dependencies:
+  build_runner: ^2.17.1
+  dio_graphql_generator: ^1.2.1
+  freezed: ^4.0.3
+  json_serializable: ^6.15.2
+```
+
+Plain json_serializable models work too; then leave out the freezed packages.
+
+### 2. Write a model and an API
 
 ```dart
+import 'package:dio/dio.dart';
+import 'package:dio_graphql/dio_graphql.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'user_api.freezed.dart';
+part 'user_api.g.dart';
+
 @freezed
 abstract class User with _$User {
   const factory User({
@@ -14,6 +51,7 @@ abstract class User with _$User {
     required String name,
     @JsonKey(name: 'avatar_url') String? avatarUrl,
   }) = _User;
+
   factory User.fromJson(Map<String, dynamic> json) => _$UserFromJson(json);
 }
 
@@ -24,12 +62,21 @@ abstract class UserApi {
   @Query('user')
   Future<User> getUser(@Arg(type: 'ID!') String id);
 
-  @Mutation('uploadAvatar')
-  Future<User> uploadAvatar(@Arg(type: 'ID!') String userId, GqlUpload file);
+  @Query('users')
+  Future<List<User>> users({int? first});
+
+  @Mutation('renameUser')
+  Future<User> renameUser(@Arg(type: 'ID!') String id, String name);
 }
 ```
 
-`getUser` sends:
+### 3. Generate
+
+```bash
+dart run build_runner build
+```
+
+`getUser` now sends this query, built from `User`:
 
 ```graphql
 query GetUser($id: ID!) {
@@ -41,67 +88,195 @@ query GetUser($id: ID!) {
 }
 ```
 
-## Setup
+### 4. Call it
 
-```yaml
-dependencies:
-  dio: ^5.11.0
-  dio_graphql: ^1.2.1
+```dart
+final api = UserApi(Dio());
 
-dev_dependencies:
-  build_runner: any
-  dio_graphql_generator: ^1.2.1
+try {
+  final user = await api.getUser('42');
+  print(user.name);
+} on GraphQLException catch (e) {
+  print(e.errors.map((err) => err.code ?? err.message));
+}
 ```
 
-```bash
-dart run build_runner build
+## Results and errors
+
+The return type decides what you get back:
+
+| Return type | On GraphQL errors |
+|---|---|
+| `Future<User>` | throws `GraphQLException` |
+| `Future<User?>` | throws `GraphQLException`; `null` when the field is `null` |
+| `Future<GqlResponse<User>>` | does not throw: keeps `data`, `errors` and `extensions` |
+| `Future<void>` | throws `GraphQLException`, ignores the data |
+
+Network and HTTP failures stay `DioException`. When a server answers with a
+GraphQL error body and HTTP 400, you still get a `GraphQLException`, with
+the `DioException` attached.
+
+Each `GraphQLError` has `message`, `locations`, `path`, `extensions` and
+`code` (from `extensions.code`, such as `UNAUTHENTICATED`).
+
+## Variables and arguments
+
+Method parameters become variables, with inferred GraphQL types:
+
+| Dart | GraphQL |
+|---|---|
+| `String`, `int?`, `double`, `bool` | `String!`, `Int`, `Float!`, `Boolean!` |
+| `List<Role>` | `[Role!]!` |
+| an enum or an input class | its name, such as `Role!` or `UserInput!` |
+| `GqlUpload` | `Upload!` |
+
+```dart
+@Query('posts')
+Future<List<Post>> posts(
+  @Arg(type: 'ID!') String authorId, {    // set the GraphQL type yourself
+  @Arg(name: 'first') int? limit,         // posts(first: $first)
+  @Arg(path: 'comments', name: 'first') int? commentLimit, // comments(first: $commentLimit)
+  @EpochConverter() DateTime? since,      // a JsonConverter converts the value
+});
 ```
 
-## Features
+Optional parameters left `null` are not sent. Map custom scalars with the
+generator's `scalars` option.
 
-- **Your Dio instance.** Interceptors, timeouts and adapters all apply.
-  Endpoint: factory `baseUrl` → `@GraphQLApi(baseUrl:)` → `dio.options.baseUrl`.
-- **Queries from models:** freezed factory parameters or json_serializable
-  fields, `@JsonKey(name:)`, `includeFromJson: false`, `FieldRename`, nested
-  classes and lists.
-- **Unions and interfaces** from freezed unions (`__typename` + inline
-  fragments), and **named fragments** with `@GqlFragment`.
-- **Field control:** `@GqlArgs`, `@GqlAlias`, `@GqlIgnore`,
-  `@GqlRecursion`, `@GqlInclude` / `@GqlSkipIf`, and nested arguments with
-  `@Arg(path:)`.
-- **Variables from parameters.** GraphQL types are inferred
-  (`String` → `String!`, `int?` → `Int`, `List<Role>` → `[Role!]!`, input
-  classes → their name); custom scalars via the `scalars` builder option, or
-  `@Arg(type: 'ID!')`. A `JsonConverter` on a parameter converts its value.
-- **Results:** `Future<T>` throws `GraphQLException`; `Future<GqlResponse<T>>`
-  keeps errors and partial data; `Future<void>` only checks for errors.
-- **Subscriptions:** `@Subscription` → `Stream<T>` over `WebSocketTransport`
-  (`graphql-transport-ws` or legacy), with reconnect and `connectionParams`.
-- **Pagination with your own models:** Relay connections, offset pages or
-  any other shape, generic ones such as `Connection<T>` included, and
-  `Pager<T, K>` to load pages by cursor, offset or page number.
-- **File uploads** with `GqlUpload`, as a parameter or inside input classes,
-  sent with the GraphQL multipart request spec, with Apollo's CSRF header or
-  your server's (`preflightHeaders`).
-- **Hand-written documents** when you need them: `@Query.document('...')` or
-  `@Query.file('lib/graphql/search.graphql')`.
-- **Any server's key names:** `GqlKeys` renames `query`, `variables`,
-  `data`, `errors`, the multipart `operations` / `map` fields, file part
-  names and the error code key, per API or per operation.
-- **Content type:** JSON by default and multipart with files; pick another
-  per API or operation with `GqlContentType` (multipart without files,
-  `text/plain`, or any string).
-- **GET for queries:** `queryMethod: GqlMethod.get` on the API or
-  `method: GqlMethod.get` on a query puts it in the URL, for HTTP caching.
-- **Your Dio, your interceptors:** nothing is added to Dio.
-  `RequestOptions.extra` carries `GqlExtra.operationName`,
-  `GqlExtra.operationType` and `GqlExtra.hasUploads`, and
-  `GqlRuntime.asJsonMap` / `GqlRawResult.parseErrors` help read GraphQL
-  errors in your own interceptors.
-- `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`, `@SendProgress`,
-  `@ReceiveProgress`.
+## Shaping the query
 
-Guides: [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md),
-[migrating from retrofit](https://github.com/gktirkha/dio_gql/blob/master/docs/migrating-from-retrofit.md).
+The selection set comes from the model. `@JsonKey(name:)`,
+`includeFromJson: false` and `FieldRename` are respected, and nested classes
+and lists become nested selections. Annotations on fields change the rest:
 
-See the [example](https://github.com/gktirkha/dio_gql/tree/master/example) and the [ROADMAP](https://github.com/gktirkha/dio_gql/blob/master/ROADMAP.md).
+```dart
+@freezed
+abstract class User with _$User {
+  const factory User({
+    required String id,
+    @GqlArgs({'size': 64}) @GqlAlias('avatar') String? smallAvatar, // smallAvatar: avatar(size: 64)
+    @GqlInclude('withPosts') List<Post>? posts,                     // posts @include(if: $withPosts)
+    @GqlIgnore() String? localNote,                                 // not selected
+    @GqlRecursion(maxDepth: 2) User? manager,                       // recursive, two levels deep
+  }) = _User;
+  ...
+}
+```
+
+- **Unions and interfaces:** a freezed union becomes `__typename` and one
+  inline fragment per case.
+- **Named fragments:** `@GqlFragment(on: 'User')` on a model selects it as a
+  reusable `...UserFields` fragment.
+- **Hand-written documents:** `@Query.document('query { ... }')` or
+  `@Query.file('lib/graphql/search.graphql')`, checked at build time. The
+  return type still parses the response.
+
+## File uploads
+
+```dart
+@Mutation('uploadAvatar')
+Future<User> uploadAvatar(
+  @Arg(type: 'ID!') String userId,
+  GqlUpload file, {
+  @SendProgress() ProgressCallback? onProgress,
+});
+
+await api.uploadAvatar('42', await GqlUpload.fromPath('avatar.png'));
+```
+
+Create uploads with `GqlUpload.fromBytes`, `fromStream`, `fromPath` or
+`fromMultipartFile`, and pass them as a parameter, in a list or inside an
+input class. Requests with files follow the
+[GraphQL multipart request spec](https://github.com/jaydenseric/graphql-multipart-request-spec)
+and carry Apollo's CSRF header (`Apollo-Require-Preflight`), or your
+server's.
+
+## Subscriptions
+
+```dart
+@GraphQLApi()
+abstract class ChatApi {
+  factory ChatApi(
+    Dio dio, {
+    String? baseUrl,
+    SubscriptionTransport? subscriptionTransport,
+  }) = _ChatApi;
+
+  @Subscription('messageAdded')
+  Stream<Message> messageAdded(@Arg(type: 'ID!') String roomId);
+}
+
+final api = ChatApi(
+  dio,
+  subscriptionTransport: WebSocketTransport(
+    Uri.parse('wss://api.example.com/graphql'),
+    connectionParams: () => {'Authorization': 'Bearer $token'},
+  ),
+);
+```
+
+`WebSocketTransport` speaks `graphql-transport-ws` or the legacy
+`subscriptions-transport-ws`, and reconnects and resubscribes on its own.
+
+## Pagination
+
+Page types are your own models, so any shape works: Relay connections,
+offset pages, custom cursors, and generic models such as `Page<T>`. `Pager`
+loads pages one after another:
+
+```dart
+final pager = Pager<User, String>((after) async {
+  final page = await api.users(first: 20, after: after);
+  final info = page.pageInfo;
+  return (
+    [for (final e in page.edges) e.node],
+    info.hasNextPage ? info.endCursor : null,
+  );
+});
+
+await pager.loadNext();
+print(pager.items);
+```
+
+## Your server's conventions
+
+Everything defaults to the GraphQL specs, and everything can be changed for
+a whole API or for one operation:
+
+```dart
+@GraphQLApi(
+  keys: GqlKeys(data: 'result', errors: 'problems'), // body key names
+  contentType: GqlContentType.multipart,             // request content type
+  queryMethod: GqlMethod.get,                        // queries over GET
+  preflightHeaders: {'X-CSRF-Protection': '1'},      // CSRF header for uploads and GET
+)
+```
+
+- **`GqlKeys`** renames `query`, `operationName`, `variables`, `data`,
+  `errors` and `extensions`, the multipart `operations` and `map` fields,
+  file part names (`filePrefix`, `fileSuffix`) and the error code key.
+- **`GqlContentType`**: `json` (the default), `multipart` (the default with
+  files, and also usable without them), `text`, or any other string.
+- **`GqlMethod.get`** sends queries in the URL, for HTTP caches.
+
+## Dio integration
+
+dio_graphql adds nothing to your Dio. Each request carries
+`GqlExtra.operationName`, `GqlExtra.operationType` and `GqlExtra.hasUploads`
+in `RequestOptions.extra`, so your interceptors can log, retry or refresh
+tokens per operation. In an interceptor, `GqlRawResult.parseErrors` reads
+the GraphQL errors from a response body.
+
+Per call there are `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`,
+`@SendProgress` and `@ReceiveProgress`. The endpoint is the factory's
+`baseUrl`, then `@GraphQLApi(baseUrl:)`, then `dio.options.baseUrl`.
+
+## Learn more
+
+- [Cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md):
+  auth refresh, retry, logging, uploads, unions, pagination, subscriptions
+  and server conventions.
+- [Migrating from retrofit](https://github.com/gktirkha/dio_gql/blob/master/docs/migrating-from-retrofit.md)
+- [Example package](https://github.com/gktirkha/dio_gql/tree/master/example),
+  tested against a fake server.
+- [Roadmap](https://github.com/gktirkha/dio_gql/blob/master/ROADMAP.md)
