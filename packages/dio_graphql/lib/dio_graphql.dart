@@ -2,3 +2,8 @@
 library;
 
 export 'src/annotations.dart';
+export 'src/gql_response.dart';
+export 'src/gql_upload.dart';
+export 'src/graphql_error.dart';
+export 'src/multipart.dart' show ExtractedUploads, extractUploads;
+export 'src/runtime.dart';

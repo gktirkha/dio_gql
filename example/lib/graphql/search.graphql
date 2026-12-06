@@ -1,0 +1,13 @@
+# Hand-written query in a .graphql file.
+query Search($term: String!) {
+  users(search: $term) {
+    ...UserFields
+  }
+  total: userCount(search: $term)
+}
+
+fragment UserFields on User {
+  id
+  name
+  role
+}

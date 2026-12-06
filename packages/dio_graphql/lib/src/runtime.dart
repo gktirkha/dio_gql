@@ -1,0 +1,203 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
+
+import 'graphql_error.dart';
+import 'gql_response.dart';
+import 'multipart.dart';
+
+/// Keys dio_graphql adds to `RequestOptions.extra`, for interceptors.
+abstract final class GqlExtra {
+  /// The operation name, such as `GetUser`.
+  static const operationName = 'gql.operationName';
+
+  /// `query` or `mutation`.
+  static const operationType = 'gql.operationType';
+
+  /// Whether the request is a multipart upload.
+  static const hasUploads = 'gql.hasUploads';
+}
+
+/// A decoded GraphQL response, before the root field is parsed.
+class GqlRawResult {
+  /// Creates a [GqlRawResult].
+  GqlRawResult({
+    required this.data,
+    required this.errors,
+    required this.extensions,
+    required this.response,
+    this.dioException,
+  });
+
+  /// The response's `data`.
+  final Map<String, dynamic>? data;
+
+  /// The response's `errors`.
+  final List<GraphQLError> errors;
+
+  /// The response's `extensions`.
+  final Map<String, dynamic>? extensions;
+
+  /// The HTTP response.
+  final Response<dynamic> response;
+
+  /// Set for non-2xx responses that still had a GraphQL body.
+  final DioException? dioException;
+
+  GraphQLException _exception(List<GraphQLError> errors) => GraphQLException(
+    errors,
+    data: data,
+    extensions: extensions,
+    response: response,
+    dioException: dioException,
+  );
+
+  /// Returns the root [field] parsed with [convert], or throws a
+  /// [GraphQLException] if there are errors or a non-nullable result is
+  /// missing.
+  T unwrap<T>(
+    String field,
+    T Function(Object? json) convert, {
+    required bool nullable,
+  }) {
+    if (errors.isNotEmpty) throw _exception(errors);
+    final value = data?[field];
+    if (value == null && !nullable) {
+      throw _exception([
+        GraphQLError(message: 'No data returned for non-nullable "$field".'),
+      ]);
+    }
+    return convert(value);
+  }
+
+  /// Throws a [GraphQLException] if there are errors.
+  void ensureNoErrors() {
+    if (errors.isNotEmpty) throw _exception(errors);
+  }
+
+  /// Wraps the result in a [GqlResponse], keeping errors and partial data.
+  GqlResponse<T> toResponse<T>(String field, T Function(Object? json) convert) {
+    final value = data?[field];
+    return GqlResponse<T>(
+      data: value == null ? null : convert(value),
+      errors: errors,
+      extensions: extensions,
+      response: response,
+    );
+  }
+}
+
+/// Runs GraphQL operations over Dio. Called by generated code.
+abstract final class GqlRuntime {
+  /// Sends one operation through [dio] and decodes the response.
+  static Future<GqlRawResult> execute(
+    Dio dio, {
+    required String? baseUrl,
+    required String document,
+    required String? operationName,
+    required String operationType,
+    Map<String, dynamic> variables = const {},
+    Map<String, dynamic>? headers,
+    Map<String, Object?>? extra,
+    CancelToken? cancelToken,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+    bool uploadPreflightHeader = true,
+  }) async {
+    final extracted = extractUploads(variables);
+    final hasUploads = extracted.files.isNotEmpty;
+    final payload = <String, dynamic>{
+      'query': document,
+      'operationName': ?operationName,
+      'variables': extracted.variables,
+    };
+
+    final requestHeaders = <String, dynamic>{...?headers};
+    if (hasUploads &&
+        uploadPreflightHeader &&
+        !requestHeaders.keys.any(
+          (k) => k.toLowerCase() == 'apollo-require-preflight',
+        )) {
+      requestHeaders['Apollo-Require-Preflight'] = 'true';
+    }
+
+    final options = Options(
+      method: 'POST',
+      headers: requestHeaders,
+      contentType: hasUploads ? null : Headers.jsonContentType,
+      responseType: ResponseType.json,
+      extra: {
+        ...?extra,
+        GqlExtra.operationName: operationName,
+        GqlExtra.operationType: operationType,
+        GqlExtra.hasUploads: hasUploads,
+      },
+    );
+
+    var requestOptions = options.compose(
+      dio.options,
+      '',
+      data: hasUploads ? buildMultipartBody(payload, extracted.files) : payload,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+    if (baseUrl != null) {
+      requestOptions = requestOptions.copyWith(baseUrl: baseUrl);
+    }
+
+    try {
+      final response = await dio.fetch<dynamic>(requestOptions);
+      return _decode(response);
+    } on DioException catch (e) {
+      // Servers like Apollo answer 400 with a GraphQL error body for
+      // validation errors. Keep those as GraphQL errors.
+      final response = e.response;
+      if (response != null) {
+        final body = _asMap(response.data);
+        if (body != null && body['errors'] is List) {
+          return _decode(response, dioException: e);
+        }
+      }
+      rethrow;
+    }
+  }
+
+  static GqlRawResult _decode(
+    Response<dynamic> response, {
+    DioException? dioException,
+  }) {
+    final body = _asMap(response.data);
+    if (body == null) {
+      throw DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+        message: 'Response is not a GraphQL JSON object.',
+      );
+    }
+    return GqlRawResult(
+      data: (body['data'] as Map?)?.cast<String, dynamic>(),
+      errors: [
+        for (final e in (body['errors'] as List?) ?? const [])
+          if (e is Map) GraphQLError.fromJson(e.cast<String, dynamic>()),
+      ],
+      extensions: (body['extensions'] as Map?)?.cast<String, dynamic>(),
+      response: response,
+      dioException: dioException,
+    );
+  }
+
+  static Map<String, dynamic>? _asMap(Object? data) {
+    if (data is Map) return data.cast<String, dynamic>();
+    if (data is String && data.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is Map) return decoded.cast<String, dynamic>();
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
+}
