@@ -18,7 +18,7 @@ melos:
 
   command:
     version:
-      branch: main
+      branch: master
       workspaceChangelog: true
       linkToCommits: true
 
