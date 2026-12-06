@@ -46,7 +46,7 @@ query GetUser($id: ID!) {
 ```yaml
 dependencies:
   dio: ^5.11.0
-  dio_graphql: ^0.0.2
+  dio_graphql: ^0.0.3
 
 dev_dependencies:
   build_runner: any
@@ -77,8 +77,9 @@ dart run build_runner build
   keeps errors and partial data; `Future<void>` only checks for errors.
 - **Subscriptions:** `@Subscription` → `Stream<T>` over `WebSocketTransport`
   (`graphql-transport-ws` or legacy), with reconnect and `connectionParams`.
-- **Pagination:** `Connection<T>` results and fields, `Pager<T>`, and your
-  own page models, including generic ones such as `Page<T>`.
+- **Pagination with your own models:** Relay connections, offset pages or
+  any other shape, generic ones such as `Connection<T>` included, and
+  `Pager<T, K>` to load pages by cursor, offset or page number.
 - **File uploads** with `GqlUpload`, as a parameter or inside input classes,
   sent with the GraphQL multipart request spec.
 - **Hand-written documents** when you need them: `@Query.document('...')` or

@@ -109,17 +109,83 @@ match the GraphQL type names.
 
 ## Pagination
 
+Paging is two things: the arguments you send and the shape you get back.
+dio_graphql has no built-in page types: the generator builds the query from
+whatever model you return, so any shape works, with your field names.
+`Pager<T, K>` then loads pages one after another: its function gets the key
+of the page to load (`null` for the first) and returns the page's items and
+the next key, or `null` on the last page.
+
+Make page models generic (`genericArgumentFactories: true`) to reuse them for
+every item type; the generator passes the item converter to `fromJson`.
+
+### Relay connections
+
 ```dart
+@freezed
+abstract class PageInfo with _$PageInfo {
+  const factory PageInfo({required bool hasNextPage, String? endCursor}) = _PageInfo;
+  factory PageInfo.fromJson(Map<String, dynamic> json) => _$PageInfoFromJson(json);
+}
+
+@Freezed(genericArgumentFactories: true)
+abstract class Edge<T> with _$Edge<T> {
+  const factory Edge({required String cursor, required T node}) = _Edge<T>;
+  factory Edge.fromJson(Map<String, dynamic> json, T Function(Object? json) fromJsonT) =>
+      _$EdgeFromJson(json, fromJsonT);
+}
+
+@Freezed(genericArgumentFactories: true)
+abstract class Connection<T> with _$Connection<T> {
+  const Connection._();
+  const factory Connection({required List<Edge<T>> edges, required PageInfo pageInfo}) =
+      _Connection<T>;
+  factory Connection.fromJson(Map<String, dynamic> json, T Function(Object? json) fromJsonT) =>
+      _$ConnectionFromJson(json, fromJsonT);
+
+  List<T> get nodes => [for (final e in edges) e.node];
+  String? get nextCursor => pageInfo.hasNextPage ? pageInfo.endCursor : null;
+}
+
 @Query('articles')
 Future<Connection<Article>> articles({int? first, String? after});
+// articles(first: $first, after: $after) {
+//   edges { cursor node { ... } } pageInfo { hasNextPage endCursor }
+// }
 
-final pager = Pager<Article>((after) => api.articles(first: 20, after: after));
+final pager = Pager<Article, String>((after) async {
+  final page = await api.articles(first: 20, after: after);
+  return (page.nodes, page.nextCursor);
+});
 await pager.loadNext();       // first page
 pager.items;                  // everything loaded so far
 await for (final a in pager.all()) { ... } // walk every page
 ```
 
-`Connection<T>` also works as a model field.
+Other names (`items` instead of `edges`, a cursor on the item) are just other
+field names in your models. The same `Connection<T>` also works as a field
+inside another model.
+
+### Offset pages
+
+```dart
+@Freezed(genericArgumentFactories: true)
+abstract class OffsetPage<T> with _$OffsetPage<T> {
+  const factory OffsetPage({required int totalCount, required List<T> results}) = _OffsetPage<T>;
+  factory OffsetPage.fromJson(Map<String, dynamic> json, T Function(Object? json) fromJsonT) =>
+      _$OffsetPageFromJson(json, fromJsonT);
+}
+
+@Query('usersPage')
+Future<OffsetPage<User>> usersPage({int? limit, int? offset});
+// usersPage(limit: $limit, offset: $offset) { totalCount results { ... } }
+
+final pager = Pager<User, int>((offset) async {
+  final page = await api.usersPage(limit: 20, offset: offset ?? 0);
+  final end = (offset ?? 0) + page.results.length;
+  return (page.results, end < page.totalCount ? end : null);
+});
+```
 
 ## Arguments on nested fields
 

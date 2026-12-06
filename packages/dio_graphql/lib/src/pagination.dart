@@ -1,136 +1,65 @@
 import 'dart:async';
 
-/// Relay `PageInfo`.
-class PageInfo {
-  /// Creates a [PageInfo].
-  const PageInfo({
-    required this.hasNextPage,
-    required this.hasPreviousPage,
-    this.startCursor,
-    this.endCursor,
-  });
+/// One page: its items and the key of the next page, or `null` when it is
+/// the last one.
+typedef PageResult<T, K> = (List<T> items, K? next);
 
-  /// Parses a `PageInfo` object.
-  factory PageInfo.fromJson(Map<String, dynamic> json) => PageInfo(
-    hasNextPage: json['hasNextPage'] as bool? ?? false,
-    hasPreviousPage: json['hasPreviousPage'] as bool? ?? false,
-    startCursor: json['startCursor'] as String?,
-    endCursor: json['endCursor'] as String?,
-  );
-
-  /// Whether more items follow.
-  final bool hasNextPage;
-
-  /// Whether items precede.
-  final bool hasPreviousPage;
-
-  /// Cursor of the first edge.
-  final String? startCursor;
-
-  /// Cursor of the last edge; pass it as `after` for the next page.
-  final String? endCursor;
-
-  /// Converts to JSON.
-  Map<String, dynamic> toJson() => {
-    'hasNextPage': hasNextPage,
-    'hasPreviousPage': hasPreviousPage,
-    'startCursor': startCursor,
-    'endCursor': endCursor,
-  };
-}
-
-/// A Relay edge: a node and its cursor.
-class Edge<T> {
-  /// Creates an [Edge].
-  const Edge({required this.node, this.cursor});
-
-  /// Parses an edge; [fromJsonT] parses the node.
-  factory Edge.fromJson(
-    Map<String, dynamic> json,
-    T Function(Object? json) fromJsonT,
-  ) => Edge(node: fromJsonT(json['node']), cursor: json['cursor'] as String?);
-
-  /// The item.
-  final T node;
-
-  /// The item's cursor.
-  final String? cursor;
-
-  /// Converts to JSON; [toJsonT] converts the node.
-  Map<String, dynamic> toJson(Object? Function(T value) toJsonT) => {
-    'node': toJsonT(node),
-    'cursor': cursor,
-  };
-}
-
-/// A Relay connection.
+/// Loads pages one after another and keeps their items.
 ///
-/// Use it as a result or model field type. The generator selects
-/// `edges { cursor node { ... } } pageInfo { ... }`:
+/// [fetch] gets the key of the page to load (`null` for the first page) and
+/// returns the page's items and the next page's key. The key is whatever your
+/// API pages by: a cursor, an offset, a page number.
+///
+/// Pages come from your own models, so any shape works:
 ///
 /// ```dart
-/// @Query('users')
-/// Future<Connection<User>> users({int? first, String? after});
-/// ```
+/// // Relay: Connection<T>, Edge<T> and PageInfo are your own models.
+/// final pager = Pager<User, String>((after) async {
+///   final page = await api.users(first: 20, after: after);
+///   final info = page.pageInfo;
+///   return (
+///     [for (final e in page.edges) e.node],
+///     info.hasNextPage ? info.endCursor : null,
+///   );
+/// });
 ///
-/// It works with json_serializable fields too: its `fromJson` / `toJson`
-/// follow the `genericArgumentFactories` shape.
-class Connection<T> {
-  /// Creates a [Connection].
-  const Connection({required this.edges, required this.pageInfo});
-
-  /// Parses a connection; [fromJsonT] parses each node.
-  factory Connection.fromJson(
-    Map<String, dynamic> json,
-    T Function(Object? json) fromJsonT,
-  ) => Connection(
-    edges: [
-      for (final e in (json['edges'] as List?) ?? const [])
-        Edge.fromJson((e as Map).cast<String, dynamic>(), fromJsonT),
-    ],
-    pageInfo: PageInfo.fromJson(
-      ((json['pageInfo'] as Map?) ?? const {}).cast<String, dynamic>(),
-    ),
-  );
-
-  /// The edges.
-  final List<Edge<T>> edges;
-
-  /// Paging state.
-  final PageInfo pageInfo;
-
-  /// The nodes of [edges].
-  List<T> get nodes => [for (final e in edges) e.node];
-
-  /// Converts to JSON; [toJsonT] converts each node.
-  Map<String, dynamic> toJson(Object? Function(T value) toJsonT) => {
-    'edges': [for (final e in edges) e.toJson(toJsonT)],
-    'pageInfo': pageInfo.toJson(),
-  };
-}
-
-/// Loads a Relay connection page by page.
+/// // Offset pagination.
+/// final pager = Pager<User, int>((offset) async {
+///   final page = await api.usersPage(limit: 20, offset: offset ?? 0);
+///   final end = (offset ?? 0) + page.results.length;
+///   return (page.results, end < page.totalCount ? end : null);
+/// });
 ///
-/// ```dart
-/// final pager = Pager<User>((after) => api.users(first: 20, after: after));
+/// // A cursor under other field names.
+/// final pager = Pager<User, String>((after) async {
+///   final page = await api.users(first: 20, after: after);
+///   return (page.items, page.hasMore ? page.items.last.id : null);
+/// });
+///
 /// await pager.loadNext();
 /// print(pager.items);
 /// ```
-class Pager<T> {
-  /// Creates a [Pager]. [fetch] loads the page after the `after` cursor
-  /// (`null` for the first page).
+class Pager<T, K> {
+  /// Creates a [Pager] that loads pages with [fetch].
   Pager(this.fetch);
 
-  /// Loads one page.
-  final Future<Connection<T>> Function(String? after) fetch;
+  /// Loads the page for a key (`null` for the first page).
+  final Future<PageResult<T, K>> Function(K? key) fetch;
 
   final List<T> _items = [];
-  String? _cursor;
+  K? _next;
   bool _hasNext = true;
   Future<List<T>>? _loading;
 
+  /// Bumped by [reset], so a page still loading from before is dropped.
+  int _generation = 0;
+
   /// Items loaded so far.
   List<T> get items => List.unmodifiable(_items);
+
+  /// The key of the next page, or `null` before the first page and after
+  /// the last.
+  K? get nextKey => _next;
 
   /// Whether another page can be loaded.
   bool get hasNextPage => _hasNext;
@@ -146,12 +75,13 @@ class Pager<T> {
   }
 
   Future<List<T>> _load() async {
-    final page = await fetch(_cursor);
-    final nodes = page.nodes;
-    _items.addAll(nodes);
-    _cursor = page.pageInfo.endCursor;
-    _hasNext = page.pageInfo.hasNextPage && _cursor != null;
-    return nodes;
+    final generation = _generation;
+    final (items, next) = await fetch(_next);
+    if (generation != _generation) return const [];
+    _items.addAll(items);
+    _next = next;
+    _hasNext = next != null;
+    return items;
   }
 
   /// Streams every item, loading pages as needed.
@@ -162,10 +92,13 @@ class Pager<T> {
     }
   }
 
-  /// Forgets loaded items and starts again from the first page.
+  /// Forgets loaded items and starts again from the first page. A page that
+  /// is still loading is dropped.
   void reset() {
+    _generation++;
     _items.clear();
-    _cursor = null;
+    _next = null;
     _hasNext = true;
+    _loading = null;
   }
 }

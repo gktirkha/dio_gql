@@ -57,6 +57,49 @@ sealed class Media with _$Media {
   factory Media.fromJson(Map<String, dynamic> json) => _$MediaFromJson(json);
 }
 
+/// Relay pagination, as plain models: the generator selects exactly these
+/// fields, and `genericArgumentFactories` lets one class serve every node
+/// type.
+@freezed
+abstract class PageInfo with _$PageInfo {
+  const factory PageInfo({required bool hasNextPage, String? endCursor}) =
+      _PageInfo;
+
+  factory PageInfo.fromJson(Map<String, dynamic> json) =>
+      _$PageInfoFromJson(json);
+}
+
+@Freezed(genericArgumentFactories: true)
+abstract class Edge<T> with _$Edge<T> {
+  const factory Edge({required String cursor, required T node}) = _Edge<T>;
+
+  factory Edge.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => _$EdgeFromJson(json, fromJsonT);
+}
+
+@Freezed(genericArgumentFactories: true)
+abstract class Connection<T> with _$Connection<T> {
+  const Connection._();
+
+  const factory Connection({
+    required List<Edge<T>> edges,
+    required PageInfo pageInfo,
+  }) = _Connection<T>;
+
+  factory Connection.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => _$ConnectionFromJson(json, fromJsonT);
+
+  /// The nodes of [edges].
+  List<T> get nodes => [for (final e in edges) e.node];
+
+  /// The cursor of the next page, or `null` on the last page.
+  String? get nextCursor => pageInfo.hasNextPage ? pageInfo.endCursor : null;
+}
+
 @freezed
 abstract class Article with _$Article {
   const factory Article({

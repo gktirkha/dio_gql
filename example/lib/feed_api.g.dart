@@ -62,8 +62,6 @@ class _FeedApi implements FeedApi {
       }
       pageInfo {
         hasNextPage
-        hasPreviousPage
-        startCursor
         endCursor
       }
     }
@@ -123,8 +121,6 @@ fragment AuthorFields on Author {
           }
           pageInfo {
             hasNextPage
-            hasPreviousPage
-            startCursor
             endCursor
           }
         }
@@ -132,8 +128,6 @@ fragment AuthorFields on Author {
     }
     pageInfo {
       hasNextPage
-      hasPreviousPage
-      startCursor
       endCursor
     }
   }
@@ -189,8 +183,6 @@ fragment AuthorFields on Author {
       }
       pageInfo {
         hasNextPage
-        hasPreviousPage
-        startCursor
         endCursor
       }
     }
@@ -286,8 +278,6 @@ fragment AuthorFields on Author {
       }
       pageInfo {
         hasNextPage
-        hasPreviousPage
-        startCursor
         endCursor
       }
     }
@@ -346,7 +336,7 @@ fragment AuthorFields on Author {
     );
     return _result.unwrap(
       'articles',
-      (json) => Connection.fromJson(
+      (json) => Connection<Article>.fromJson(
         json as Map<String, dynamic>,
         (v0) => Article.fromJson(v0 as Map<String, dynamic>),
       ),

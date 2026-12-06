@@ -1342,6 +1342,849 @@ as int?,
 
 
 /// @nodoc
+mixin _$PageInfo {
+
+ bool get hasNextPage; String? get endCursor;
+/// Create a copy of PageInfo
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PageInfoCopyWith<PageInfo> get copyWith => _$PageInfoCopyWithImpl<PageInfo>(this as PageInfo, _$identity);
+
+  /// Serializes this PageInfo to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as PageInfo;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PageInfo&&(identical(other.hasNextPage, _this.hasNextPage) || other.hasNextPage == _this.hasNextPage)&&(identical(other.endCursor, _this.endCursor) || other.endCursor == _this.endCursor));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as PageInfo;
+  return Object.hash(runtimeType,_this.hasNextPage,_this.endCursor);
+}
+
+@override
+String toString() {
+  final _this = this as PageInfo;
+  return 'PageInfo(hasNextPage: ${_this.hasNextPage}, endCursor: ${_this.endCursor})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PageInfoCopyWith<$Res>  {
+  factory $PageInfoCopyWith(PageInfo value, $Res Function(PageInfo) _then) = _$PageInfoCopyWithImpl;
+@useResult
+$Res call({
+ bool hasNextPage, String? endCursor
+});
+
+
+
+
+}
+/// @nodoc
+class _$PageInfoCopyWithImpl<$Res>
+    implements $PageInfoCopyWith<$Res> {
+  _$PageInfoCopyWithImpl(this._self, this._then);
+
+  final PageInfo _self;
+  final $Res Function(PageInfo) _then;
+
+/// Create a copy of PageInfo
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? hasNextPage = null,Object? endCursor = freezed,}) {
+  return _then(PageInfo(
+hasNextPage: null == hasNextPage ? _self.hasNextPage : hasNextPage // ignore: cast_nullable_to_non_nullable
+as bool,endCursor: freezed == endCursor ? _self.endCursor : endCursor // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [PageInfo].
+extension PageInfoPatterns on PageInfo {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _PageInfo value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _PageInfo() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _PageInfo value)  $default,){
+final _that = this;
+switch (_that) {
+case _PageInfo():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _PageInfo value)?  $default,){
+final _that = this;
+switch (_that) {
+case _PageInfo() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool hasNextPage,  String? endCursor)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _PageInfo() when $default != null:
+return $default(_that.hasNextPage,_that.endCursor);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool hasNextPage,  String? endCursor)  $default,) {final _that = this;
+switch (_that) {
+case _PageInfo():
+return $default(_that.hasNextPage,_that.endCursor);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool hasNextPage,  String? endCursor)?  $default,) {final _that = this;
+switch (_that) {
+case _PageInfo() when $default != null:
+return $default(_that.hasNextPage,_that.endCursor);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _PageInfo implements PageInfo {
+  const _PageInfo({required this.hasNextPage, this.endCursor});
+  factory _PageInfo.fromJson(Map<String, dynamic> json) => _$PageInfoFromJson(json);
+
+@override final  bool hasNextPage;
+@override final  String? endCursor;
+
+/// Create a copy of PageInfo
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$PageInfoCopyWith<_PageInfo> get copyWith => __$PageInfoCopyWithImpl<_PageInfo>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$PageInfoToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PageInfo&&(identical(other.hasNextPage, hasNextPage) || other.hasNextPage == hasNextPage)&&(identical(other.endCursor, endCursor) || other.endCursor == endCursor));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,hasNextPage,endCursor);
+}
+
+@override
+String toString() {
+    return 'PageInfo(hasNextPage: $hasNextPage, endCursor: $endCursor)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$PageInfoCopyWith<$Res> implements $PageInfoCopyWith<$Res> {
+  factory _$PageInfoCopyWith(_PageInfo value, $Res Function(_PageInfo) _then) = __$PageInfoCopyWithImpl;
+@override @useResult
+$Res call({
+ bool hasNextPage, String? endCursor
+});
+
+
+
+
+}
+/// @nodoc
+class __$PageInfoCopyWithImpl<$Res>
+    implements _$PageInfoCopyWith<$Res> {
+  __$PageInfoCopyWithImpl(this._self, this._then);
+
+  final _PageInfo _self;
+  final $Res Function(_PageInfo) _then;
+
+/// Create a copy of PageInfo
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? hasNextPage = null,Object? endCursor = freezed,}) {
+  return _then(_PageInfo(
+hasNextPage: null == hasNextPage ? _self.hasNextPage : hasNextPage // ignore: cast_nullable_to_non_nullable
+as bool,endCursor: freezed == endCursor ? _self.endCursor : endCursor // ignore: cast_nullable_to_non_nullable
+as String?,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$Edge<T> {
+
+ String get cursor; T get node;
+/// Create a copy of Edge
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$EdgeCopyWith<T, Edge<T>> get copyWith => _$EdgeCopyWithImpl<T, Edge<T>>(this as Edge<T>, _$identity);
+
+  /// Serializes this Edge to a JSON map.
+  Map<String, dynamic> toJson(Object? Function(T) toJsonT);
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as Edge<T>;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Edge<T>&&(identical(other.cursor, _this.cursor) || other.cursor == _this.cursor)&&const DeepCollectionEquality().equals(other.node, _this.node));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as Edge<T>;
+  return Object.hash(runtimeType,_this.cursor,const DeepCollectionEquality().hash(_this.node));
+}
+
+@override
+String toString() {
+  final _this = this as Edge<T>;
+  return 'Edge<$T>(cursor: ${_this.cursor}, node: ${_this.node})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $EdgeCopyWith<T,$Res>  {
+  factory $EdgeCopyWith(Edge<T> value, $Res Function(Edge<T>) _then) = _$EdgeCopyWithImpl;
+@useResult
+$Res call({
+ String cursor, T node
+});
+
+
+
+
+}
+/// @nodoc
+class _$EdgeCopyWithImpl<T,$Res>
+    implements $EdgeCopyWith<T, $Res> {
+  _$EdgeCopyWithImpl(this._self, this._then);
+
+  final Edge<T> _self;
+  final $Res Function(Edge<T>) _then;
+
+/// Create a copy of Edge
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? cursor = null,Object? node = freezed,}) {
+  return _then(Edge(
+cursor: null == cursor ? _self.cursor : cursor // ignore: cast_nullable_to_non_nullable
+as String,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
+as T,
+  ));
+}
+
+}
+
+
+/// Adds pattern-matching-related methods to [Edge].
+extension EdgePatterns<T> on Edge<T> {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Edge<T> value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _Edge() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Edge<T> value)  $default,){
+final _that = this;
+switch (_that) {
+case _Edge():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Edge<T> value)?  $default,){
+final _that = this;
+switch (_that) {
+case _Edge() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String cursor,  T node)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _Edge() when $default != null:
+return $default(_that.cursor,_that.node);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String cursor,  T node)  $default,) {final _that = this;
+switch (_that) {
+case _Edge():
+return $default(_that.cursor,_that.node);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String cursor,  T node)?  $default,) {final _that = this;
+switch (_that) {
+case _Edge() when $default != null:
+return $default(_that.cursor,_that.node);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable(genericArgumentFactories: true)
+
+class _Edge<T> implements Edge<T> {
+  const _Edge({required this.cursor, required this.node});
+  factory _Edge.fromJson(Map<String, dynamic> json,T Function(Object?) fromJsonT) => _$EdgeFromJson(json,fromJsonT);
+
+@override final  String cursor;
+@override final  T node;
+
+/// Create a copy of Edge
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$EdgeCopyWith<T, _Edge<T>> get copyWith => __$EdgeCopyWithImpl<T, _Edge<T>>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson(Object? Function(T) toJsonT) {
+  return _$EdgeToJson<T>(this, toJsonT);
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Edge<T>&&(identical(other.cursor, cursor) || other.cursor == cursor)&&const DeepCollectionEquality().equals(other.node, node));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,cursor,const DeepCollectionEquality().hash(node));
+}
+
+@override
+String toString() {
+    return 'Edge<$T>(cursor: $cursor, node: $node)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$EdgeCopyWith<T,$Res> implements $EdgeCopyWith<T, $Res> {
+  factory _$EdgeCopyWith(_Edge<T> value, $Res Function(_Edge<T>) _then) = __$EdgeCopyWithImpl;
+@override @useResult
+$Res call({
+ String cursor, T node
+});
+
+
+
+
+}
+/// @nodoc
+class __$EdgeCopyWithImpl<T,$Res>
+    implements _$EdgeCopyWith<T, $Res> {
+  __$EdgeCopyWithImpl(this._self, this._then);
+
+  final _Edge<T> _self;
+  final $Res Function(_Edge<T>) _then;
+
+/// Create a copy of Edge
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? cursor = null,Object? node = freezed,}) {
+  return _then(_Edge<T>(
+cursor: null == cursor ? _self.cursor : cursor // ignore: cast_nullable_to_non_nullable
+as String,node: freezed == node ? _self.node : node // ignore: cast_nullable_to_non_nullable
+as T,
+  ));
+}
+
+
+}
+
+
+/// @nodoc
+mixin _$Connection<T> {
+
+ List<Edge<T>> get edges; PageInfo get pageInfo;
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$ConnectionCopyWith<T, Connection<T>> get copyWith => _$ConnectionCopyWithImpl<T, Connection<T>>(this as Connection<T>, _$identity);
+
+  /// Serializes this Connection to a JSON map.
+  Map<String, dynamic> toJson(Object? Function(T) toJsonT);
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as Connection<T>;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Connection<T>&&const DeepCollectionEquality().equals(other.edges, _this.edges)&&(identical(other.pageInfo, _this.pageInfo) || other.pageInfo == _this.pageInfo));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as Connection<T>;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.edges),_this.pageInfo);
+}
+
+@override
+String toString() {
+  final _this = this as Connection<T>;
+  return 'Connection<$T>(edges: ${_this.edges}, pageInfo: ${_this.pageInfo})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $ConnectionCopyWith<T,$Res>  {
+  factory $ConnectionCopyWith(Connection<T> value, $Res Function(Connection<T>) _then) = _$ConnectionCopyWithImpl;
+@useResult
+$Res call({
+ List<Edge<T>> edges, PageInfo pageInfo
+});
+
+
+$PageInfoCopyWith<$Res> get pageInfo;
+
+}
+/// @nodoc
+class _$ConnectionCopyWithImpl<T,$Res>
+    implements $ConnectionCopyWith<T, $Res> {
+  _$ConnectionCopyWithImpl(this._self, this._then);
+
+  final Connection<T> _self;
+  final $Res Function(Connection<T>) _then;
+
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? edges = null,Object? pageInfo = null,}) {
+  return _then(Connection(
+edges: null == edges ? _self.edges : edges // ignore: cast_nullable_to_non_nullable
+as List<Edge<T>>,pageInfo: null == pageInfo ? _self.pageInfo : pageInfo // ignore: cast_nullable_to_non_nullable
+as PageInfo,
+  ));
+}
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PageInfoCopyWith<$Res> get pageInfo {
+  
+  return $PageInfoCopyWith<$Res>(_self.pageInfo, (value) {
+    return _then(_self.copyWith(pageInfo: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [Connection].
+extension ConnectionPatterns<T> on Connection<T> {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _Connection<T> value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _Connection() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _Connection<T> value)  $default,){
+final _that = this;
+switch (_that) {
+case _Connection():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _Connection<T> value)?  $default,){
+final _that = this;
+switch (_that) {
+case _Connection() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( List<Edge<T>> edges,  PageInfo pageInfo)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _Connection() when $default != null:
+return $default(_that.edges,_that.pageInfo);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( List<Edge<T>> edges,  PageInfo pageInfo)  $default,) {final _that = this;
+switch (_that) {
+case _Connection():
+return $default(_that.edges,_that.pageInfo);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( List<Edge<T>> edges,  PageInfo pageInfo)?  $default,) {final _that = this;
+switch (_that) {
+case _Connection() when $default != null:
+return $default(_that.edges,_that.pageInfo);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable(genericArgumentFactories: true)
+
+class _Connection<T> extends Connection<T> {
+  const _Connection({required  List<Edge<T>> edges, required this.pageInfo}): _edges = edges,super._();
+  factory _Connection.fromJson(Map<String, dynamic> json,T Function(Object?) fromJsonT) => _$ConnectionFromJson(json,fromJsonT);
+
+ final  List<Edge<T>> _edges;
+@override List<Edge<T>> get edges {
+  if (_edges is EqualUnmodifiableListView) return _edges;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(_edges);
+}
+
+@override final  PageInfo pageInfo;
+
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$ConnectionCopyWith<T, _Connection<T>> get copyWith => __$ConnectionCopyWithImpl<T, _Connection<T>>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson(Object? Function(T) toJsonT) {
+  return _$ConnectionToJson<T>(this, toJsonT);
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Connection<T>&&const DeepCollectionEquality().equals(other.edges, _edges)&&(identical(other.pageInfo, pageInfo) || other.pageInfo == pageInfo));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_edges),pageInfo);
+}
+
+@override
+String toString() {
+    return 'Connection<$T>(edges: $edges, pageInfo: $pageInfo)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$ConnectionCopyWith<T,$Res> implements $ConnectionCopyWith<T, $Res> {
+  factory _$ConnectionCopyWith(_Connection<T> value, $Res Function(_Connection<T>) _then) = __$ConnectionCopyWithImpl;
+@override @useResult
+$Res call({
+ List<Edge<T>> edges, PageInfo pageInfo
+});
+
+
+@override $PageInfoCopyWith<$Res> get pageInfo;
+
+}
+/// @nodoc
+class __$ConnectionCopyWithImpl<T,$Res>
+    implements _$ConnectionCopyWith<T, $Res> {
+  __$ConnectionCopyWithImpl(this._self, this._then);
+
+  final _Connection<T> _self;
+  final $Res Function(_Connection<T>) _then;
+
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? edges = null,Object? pageInfo = null,}) {
+  return _then(_Connection<T>(
+edges: null == edges ? _self._edges : edges // ignore: cast_nullable_to_non_nullable
+as List<Edge<T>>,pageInfo: null == pageInfo ? _self.pageInfo : pageInfo // ignore: cast_nullable_to_non_nullable
+as PageInfo,
+  ));
+}
+
+/// Create a copy of Connection
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PageInfoCopyWith<$Res> get pageInfo {
+  
+  return $PageInfoCopyWith<$Res>(_self.pageInfo, (value) {
+    return _then(_self.copyWith(pageInfo: value));
+  });
+}
+}
+
+
+/// @nodoc
 mixin _$Article {
 
  String get id; String get title; Author get author;@GqlAlias('cover')@GqlArgs({'size' : GqlEnum('SMALL')}) String? get thumbnail;@GqlInclude('withComments') List<Comment>? get comments; List<Media> get media; DateTime get publishedAt; Connection<Author>? get followers;
@@ -1386,7 +2229,7 @@ $Res call({
 });
 
 
-$AuthorCopyWith<$Res> get author;
+$AuthorCopyWith<$Res> get author;$ConnectionCopyWith<Author, $Res>? get followers;
 
 }
 /// @nodoc
@@ -1420,6 +2263,18 @@ $AuthorCopyWith<$Res> get author {
   
   return $AuthorCopyWith<$Res>(_self.author, (value) {
     return _then(_self.copyWith(author: value));
+  });
+}/// Create a copy of Article
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ConnectionCopyWith<Author, $Res>? get followers {
+    if (_self.followers == null) {
+    return null;
+  }
+
+  return $ConnectionCopyWith<Author, $Res>(_self.followers!, (value) {
+    return _then(_self.copyWith(followers: value));
   });
 }
 }
@@ -1624,7 +2479,7 @@ $Res call({
 });
 
 
-@override $AuthorCopyWith<$Res> get author;
+@override $AuthorCopyWith<$Res> get author;@override $ConnectionCopyWith<Author, $Res>? get followers;
 
 }
 /// @nodoc
@@ -1659,6 +2514,18 @@ $AuthorCopyWith<$Res> get author {
   
   return $AuthorCopyWith<$Res>(_self.author, (value) {
     return _then(_self.copyWith(author: value));
+  });
+}/// Create a copy of Article
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ConnectionCopyWith<Author, $Res>? get followers {
+    if (_self.followers == null) {
+    return null;
+  }
+
+  return $ConnectionCopyWith<Author, $Res>(_self.followers!, (value) {
+    return _then(_self.copyWith(followers: value));
   });
 }
 }

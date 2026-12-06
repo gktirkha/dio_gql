@@ -73,7 +73,9 @@
 ### Scalars and pagination
 
 - [x] Custom scalar mapping in `build.yaml` (`scalars: {DateTime: DateTime}`); JSON converters keep working for fields
-- [x] `Connection<T>` / `Edge<T>` / `PageInfo` + `Pager` helper
+- [x] ~~`Connection<T>` / `Edge<T>` / `PageInfo`~~ removed in 0.0.3: page types are your own models
+- [x] `Pager<T, K>` for any page shape: Relay, offset, custom cursors, page numbers
+- [x] Generic page models (`Page<T>` with `genericArgumentFactories`)
 
 ### Dio integration
 

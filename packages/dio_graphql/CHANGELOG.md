@@ -1,3 +1,16 @@
+## 0.0.3
+
+* **Breaking:** `Pager<T>` is now `Pager<T, K>` and works with any page
+  shape. Its function gets the key of the page to load (a cursor, offset or
+  page number; `null` for the first page) and returns the items and the next
+  key, or `null` on the last page.
+* **Breaking:** removed `Connection`, `Edge` and `PageInfo`. Page types are
+  now your own models, with the server's field names; the
+  [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md#pagination)
+  has Relay models to copy. A Relay pager becomes
+  `Pager<User, String>((after) async { final p = await api.users(after: after); return (p.nodes, p.nextCursor); })`.
+* `Pager.nextKey`; `reset()` now drops a page that is still loading.
+
 ## 0.0.2
 
 * Add an example.

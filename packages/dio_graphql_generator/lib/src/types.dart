@@ -59,12 +59,6 @@ class TypeHelper {
       ? (t as InterfaceType).typeArguments.single
       : null;
 
-  /// Node type of a `Connection<T>`, otherwise `null`.
-  static DartType? connectionNode(DartType t) =>
-      t is InterfaceType && connectionChecker.isExactlyType(t)
-      ? t.typeArguments.single
-      : null;
-
   static bool _isMap(DartType t) => _isCore(t, 'Map');
 
   static bool _isAny(DartType t) =>
@@ -100,7 +94,6 @@ class TypeHelper {
   bool selectionIsLeaf(DartType type) {
     final element = iterableElement(type);
     if (element != null) return selectionIsLeaf(element);
-    if (connectionNode(type) != null) return false;
     return _isLeaf(type);
   }
 
@@ -165,39 +158,6 @@ class TypeHelper {
     if (element != null) {
       return selectionFor(element, blame, ctx, trail: trail, classes: classes);
     }
-    final node = connectionNode(type);
-    if (node != null) {
-      return [
-        FieldNode(
-          'edges',
-          children: [
-            FieldNode('cursor'),
-            FieldNode(
-              'node',
-              children: selectionFor(
-                node,
-                blame,
-                ctx,
-                trail: [...trail, 'edges', 'node'],
-                classes: classes,
-              ),
-            ),
-          ],
-        ),
-        FieldNode(
-          'pageInfo',
-          children: [
-            for (final f in const [
-              'hasNextPage',
-              'hasPreviousPage',
-              'startCursor',
-              'endCursor',
-            ])
-              FieldNode(f),
-          ],
-        ),
-      ];
-    }
     if (isUpload(type)) {
       throw InvalidGenerationSource(
         'GqlUpload can only be sent, not returned (${trail.join('.')}).',
@@ -258,8 +218,8 @@ class TypeHelper {
         element: blame,
       );
     }
-    final nextTrail = [...trail, name];
-    final nextClasses = [...classes, name];
+    final nextTrail = [...trail, _modelKey(type)];
+    final nextClasses = [...classes, _modelKey(type)];
     final classRename = _fieldRename(cls);
 
     final freezed = freezedChecker.firstAnnotationOf(
@@ -386,14 +346,20 @@ class TypeHelper {
     return out;
   }
 
-  /// Name of the model class at the bottom of lists / connections.
+  /// Key of the model class at the bottom of lists, see [_modelKey].
   String? _targetClass(DartType t) {
-    final inner = iterableElement(t) ?? connectionNode(t);
+    final inner = iterableElement(t);
     if (inner != null) return _targetClass(inner);
     return t is InterfaceType && t.element is ClassElement
-        ? t.element.name
+        ? _modelKey(t)
         : null;
   }
+
+  /// Identifies a model for recursion limits. Generic models include their
+  /// type arguments: `Connection<Article>` holding an `Article` that holds a
+  /// `Connection<Author>` is not recursive.
+  static String _modelKey(InterfaceType t) =>
+      t.getDisplayString().replaceAll('?', '');
 
   List<ModelField> _ctorFields(
     ConstructorElement ctor,
@@ -735,12 +701,6 @@ class TypeHelper {
     Element blame,
     int depth,
   ) {
-    final node = connectionNode(t);
-    if (node != null) {
-      final v = 'v$depth';
-      final inner = deserialize(node, v, blame, depth + 1);
-      return 'Connection.fromJson($expr as Map<String, dynamic>, ($v) => $inner)';
-    }
     final element = iterableElement(t);
     if (element != null) {
       final v = 'v$depth';

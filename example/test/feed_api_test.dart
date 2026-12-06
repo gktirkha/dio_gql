@@ -119,7 +119,7 @@ void main() {
     expect(sent()['query'], contains('... on Article {'));
   });
 
-  test('Connection result with Pager', () async {
+  test('own Relay Connection model with Pager', () async {
     final pages = [
       {
         'edges': [
@@ -135,11 +135,12 @@ void main() {
       },
     ];
     var call = 0;
-    final pager = Pager<Article>((after) {
+    final pager = Pager<Article, String>((after) async {
       adapter.body = {
         'data': {'articles': pages[call++]},
       };
-      return api.articles(first: 1, after: after);
+      final page = await api.articles(first: 1, after: after);
+      return (page.nodes, page.nextCursor);
     });
     final all = await pager.all().toList();
     expect(all.map((a) => a.id), ['1', '2']);

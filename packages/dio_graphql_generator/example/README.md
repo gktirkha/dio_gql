@@ -12,7 +12,7 @@ for a full, tested project.
 # pubspec.yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^0.0.2
+  dio_graphql: ^0.0.3
   json_annotation: ^4.12.0
 
 dev_dependencies:

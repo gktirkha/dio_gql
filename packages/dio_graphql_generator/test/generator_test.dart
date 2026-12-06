@@ -147,13 +147,41 @@ query Profile($id: ID!, $q: String!, $withPosts: Boolean!, $postLimit: Int!) {
       );
     });
 
-    test('named fragments and connections', () async {
+    test('named fragments inside own generic Relay models', () async {
       final r = await generate('''
 @GqlFragment(name: 'UserParts', on: 'User')
 class Person {
   Person();
   factory Person.fromJson(Map<String, dynamic> json) => Person();
   final String id = '';
+}
+
+class PageInfo {
+  PageInfo(this.hasNextPage, this.endCursor);
+  factory PageInfo.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final bool hasNextPage;
+  final String? endCursor;
+}
+
+class Edge<T> {
+  Edge(this.cursor, this.node);
+  factory Edge.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => throw UnimplementedError();
+  final String cursor;
+  final T node;
+}
+
+class Connection<T> {
+  Connection(this.edges, this.pageInfo);
+  factory Connection.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => throw UnimplementedError();
+  final List<Edge<T>> edges;
+  final PageInfo pageInfo;
 }
 
 @GraphQLApi()
@@ -178,8 +206,6 @@ query People($first: Int, $after: String) {
     }
     pageInfo {
       hasNextPage
-      hasPreviousPage
-      startCursor
       endCursor
     }
   }
@@ -189,7 +215,13 @@ fragment UserParts on User {
   id
 }'''),
       );
-      expect(r.output, contains('Connection.fromJson('));
+      expect(
+        r.output!.replaceAll(RegExp(r'\s+'), ' '),
+        contains(
+          'Connection<Person>.fromJson( json as Map<String, dynamic>, '
+          '(v0) => Person.fromJson(v0 as Map<String, dynamic>), )',
+        ),
+      );
     });
 
     test('GqlRecursion limits recursive models', () async {
@@ -405,6 +437,75 @@ abstract class Api {
         contains("'range': range.toJson((v0) => v0.toIso8601String())"),
       );
     });
+
+    test(
+      'a generic model with other type arguments is not recursion',
+      () async {
+        const models = '''
+class Box<T> {
+  Box(this.items);
+  factory Box.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => throw UnimplementedError();
+  final List<T> items;
+}
+
+class Shelf {
+  Shelf(this.id, this.tags);
+  factory Shelf.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final String id;
+  final Box<Tag> tags;
+}
+
+class Loop {
+  Loop(this.id, this.next);
+  factory Loop.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final String id;
+  final Box<Loop> next;
+}
+''';
+        final ok = await generate('''
+$models
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('shelves')
+  Future<Box<Shelf>> shelves();
+}
+''');
+        expect(ok.errors, isEmpty);
+        expect(
+          ok.output,
+          contains('''
+  shelves {
+    items {
+      id
+      tags {
+        items {
+          name
+        }
+      }
+    }
+  }'''),
+        );
+
+        final loop = await generate('''
+$models
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('loops')
+  Future<Box<Loop>> loops();
+}
+''');
+        expect(loop.errors.join(), contains('Recursive model'));
+      },
+    );
 
     test('fromJson converters must match the type arguments', () async {
       final r = await generate('''

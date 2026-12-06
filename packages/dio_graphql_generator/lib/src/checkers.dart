@@ -165,12 +165,6 @@ const gqlFragmentChecker = TypeChecker.typeNamedLiterally(
   inPackage: _dg,
 );
 
-/// `Connection`.
-const connectionChecker = TypeChecker.typeNamedLiterally(
-  'Connection',
-  inPackage: _dg,
-);
-
 /// `SubscriptionTransport`.
 const subscriptionTransportChecker = TypeChecker.typeNamedLiterally(
   'SubscriptionTransport',

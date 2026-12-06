@@ -83,6 +83,54 @@ Map<String, dynamic> _$VideoToJson(Video instance) => <String, dynamic>{
   'runtimeType': instance.$type,
 };
 
+_PageInfo _$PageInfoFromJson(Map<String, dynamic> json) => _PageInfo(
+  hasNextPage: json['hasNextPage'] as bool,
+  endCursor: json['endCursor'] as String?,
+);
+
+Map<String, dynamic> _$PageInfoToJson(_PageInfo instance) => <String, dynamic>{
+  'hasNextPage': instance.hasNextPage,
+  'endCursor': instance.endCursor,
+};
+
+_Edge<T> _$EdgeFromJson<T>(
+  Map<String, dynamic> json,
+  T Function(Object? json) fromJsonT,
+) => _Edge<T>(cursor: json['cursor'] as String, node: fromJsonT(json['node']));
+
+Map<String, dynamic> _$EdgeToJson<T>(
+  _Edge<T> instance,
+  Object? Function(T value) toJsonT,
+) => <String, dynamic>{
+  'cursor': instance.cursor,
+  'node': toJsonT(instance.node),
+};
+
+_Connection<T> _$ConnectionFromJson<T>(
+  Map<String, dynamic> json,
+  T Function(Object? json) fromJsonT,
+) => _Connection<T>(
+  edges: (json['edges'] as List<dynamic>)
+      .map(
+        (e) => Edge<T>.fromJson(
+          e as Map<String, dynamic>,
+          (value) => fromJsonT(value),
+        ),
+      )
+      .toList(),
+  pageInfo: PageInfo.fromJson(json['pageInfo'] as Map<String, dynamic>),
+);
+
+Map<String, dynamic> _$ConnectionToJson<T>(
+  _Connection<T> instance,
+  Object? Function(T value) toJsonT,
+) => <String, dynamic>{
+  'edges': instance.edges
+      .map((e) => e.toJson((value) => toJsonT(value)))
+      .toList(),
+  'pageInfo': instance.pageInfo,
+};
+
 _Article _$ArticleFromJson(Map<String, dynamic> json) => _Article(
   id: json['id'] as String,
   title: json['title'] as String,
