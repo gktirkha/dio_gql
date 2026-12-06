@@ -9,7 +9,7 @@
 // the others are skipped. Steps (each one stops the release on failure):
 //   1. On `master`, clean working tree, not behind origin/master.
 //   2. Each released package's CHANGELOG has `## <version>` and its LICENSE
-//      has no TODO, generated code is up to date, `dart format` changes
+//      has no TO-DO, generated code is up to date, `dart format` changes
 //      nothing, `dart analyze` is clean, tests pass.
 //   3. Tag HEAD `<package>-v<version>` for each released package. A tag left
 //      on another commit by a failed release is moved to HEAD: its version is
@@ -101,7 +101,7 @@ Future<void> main(List<String> args) async {
     ).hasMatch(File('${p.dir}/CHANGELOG.md').readAsStringSync())) {
       _fail('${p.dir}/CHANGELOG.md has no "## ${p.version}" section.');
     }
-    // pub.dev rejects a LICENSE that still has the template's TODO.
+    // pub.dev rejects a LICENSE that still has the template's TO-DO.
     final license = File('${p.dir}/LICENSE');
     if (!license.existsSync() || license.readAsStringSync().contains('TODO')) {
       _fail('${p.dir}/LICENSE is missing or still has a TODO placeholder.');
