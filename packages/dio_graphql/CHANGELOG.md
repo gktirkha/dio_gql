@@ -3,6 +3,13 @@
 * `@StaticHeaders` and `@Extra` also work on the `@GraphQLApi` class: their
   values go on every query and mutation, and a method's value wins on the
   same key.
+* `GqlInterceptor`: an abstract Dio interceptor for dio_graphql requests.
+  `onOperation` runs before each request with its `GqlOperation` (type,
+  name, uploads, keys, retries); `onResult` runs on each response or Dio
+  error with a `GqlResult` whose `data`, `errors` and `extensions` are read
+  with the operation's `GqlKeys`, and can answer with another response;
+  `retry` resends a request, uploads included. Other requests pass through.
+* Requests carry their `GqlKeys` in `RequestOptions.extra[GqlExtra.keys]`.
 
 ## 1.2.1
 

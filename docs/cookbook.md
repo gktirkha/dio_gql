@@ -110,61 +110,88 @@ Mutations and subscriptions never use GET, and a GET query with a
 headers, like uploads do (see [File uploads](#file-uploads)). Long documents can exceed
 URL limits, so prefer GET for small, cacheable queries.
 
-## Auth refresh on `UNAUTHENTICATED`
+## Interceptors for GraphQL: `GqlInterceptor`
 
-GraphQL servers usually report expired tokens as an error with HTTP 200, so a
-Dio interceptor watching `onError` for 401 never fires. dio_graphql adds no
-interceptors of its own: handle it in `onResponse` of yours. Requests from
-dio_graphql carry `GqlExtra.operationType` in `extra`, and
-`GqlRuntime.asJsonMap` / `GqlRawResult.parseErrors` read the body:
+`GqlInterceptor` is an abstract Dio interceptor for dio_graphql requests.
+Extend it and override what you need; requests that are not GraphQL pass
+through it untouched.
+
+- `onOperation(options, operation)` runs before each request. `operation`
+  is a `GqlOperation`: its `type`, `name`, `hasUploads`, the `keys` it uses,
+  and how many times it was `retries`-ed.
+- `onResult(result)` runs on each result, a response or a Dio error. A
+  `GqlResult` has the `response` or `error`, `statusCode`, and the body's
+  `data`, `errors` and `extensions`, read with the operation's `GqlKeys`.
+  Return `null` to pass it on, or a `Response` to answer with instead.
+  Throw a `DioException` to fail the request.
+- `retry(dio, options)` sends the request again, uploads included, and
+  counts it in `operation.retries`.
+
+### Auth refresh on `UNAUTHENTICATED`
+
+GraphQL servers usually report expired tokens as an error with HTTP 200, so
+a Dio interceptor watching `onError` for 401 never fires. `onResult` sees
+both:
 
 ```dart
-dio.interceptors.add(
-  InterceptorsWrapper(
-    onRequest: (options, handler) {
-      options.headers['Authorization'] = 'Bearer ${tokens.access}';
-      handler.next(options);
-    },
-    onResponse: (response, handler) async {
-      final body = GqlRuntime.asJsonMap(response.data);
-      final expired = GqlRawResult.parseErrors(body?['errors'])
-          .any((err) => err.code == 'UNAUTHENTICATED');
-      if (!expired) return handler.next(response);
-      await tokens.refresh();
-      final retry = response.requestOptions
-        ..headers['Authorization'] = 'Bearer ${tokens.access}';
-      handler.resolve(await dio.fetch(retry));
-    },
-  ),
-);
+class AuthInterceptor extends GqlInterceptor {
+  AuthInterceptor(this.dio, this.tokens);
+
+  final Dio dio;
+  final TokenStore tokens; // yours
+  Future<void>? _refreshing;
+
+  @override
+  void onOperation(RequestOptions options, GqlOperation operation) {
+    if (options.extra['noAuth'] == true) return;
+    options.headers['Authorization'] = 'Bearer ${tokens.access}';
+  }
+
+  @override
+  Future<Response<dynamic>?> onResult(GqlResult result) async {
+    final expired = result.statusCode == 401 ||
+        result.hasErrorCode(const ['UNAUTHENTICATED']);
+    if (!expired || result.operation.retries > 0) return null; // retry once
+    // One refresh for all the requests that find the token expired.
+    await (_refreshing ??=
+        tokens.refresh().whenComplete(() => _refreshing = null));
+    return retry(dio, result.options);
+  }
+}
+
+dio.interceptors.add(AuthInterceptor(dio, tokens));
 ```
 
-Use `InterceptorsWrapper` for the retry, not `QueuedInterceptorsWrapper`:
-a queued `onResponse` that awaits the retry waits on its own queue. Have
-`tokens.refresh()` share one refresh between concurrent requests.
+- Refresh through another `Dio`, so the refresh call does not loop back.
+- Skip auth for some operations with `@Extra({'noAuth': true})` on a method,
+  or on the API class for all of them.
+- If the retry fails too, its error goes on: the API method throws
+  `GraphQLException` or `DioException` as usual.
 
-If you would rather have GraphQL errors in `onError`, so existing error
-interceptors see them, reject those responses from `onResponse`:
+### GraphQL errors in `onError`
+
+To have existing error interceptors see GraphQL errors, fail those
+responses:
 
 ```dart
-InterceptorsWrapper(
-  onResponse: (response, handler) {
-    final isGraphQL = response.requestOptions.extra[GqlExtra.operationType] != null;
-    final body = GqlRuntime.asJsonMap(response.data);
-    if (isGraphQL && GqlRawResult.parseErrors(body?['errors']).isNotEmpty) {
-      return handler.reject(
-        DioException(requestOptions: response.requestOptions, response: response),
-        true, // let the following interceptors' onError see it
+class GraphQLErrorsAsDioErrors extends GqlInterceptor {
+  @override
+  Response<dynamic>? onResult(GqlResult result) {
+    if (result.error == null && result.errors.isNotEmpty) {
+      throw DioException(
+        requestOptions: result.options,
+        response: result.response,
       );
     }
-    handler.next(response);
-  },
-)
+    return null;
+  }
+}
 ```
 
-Either way, the API method still reports the errors as usual: it throws
-`GraphQLException` (with the `DioException` in `dioException` when one was
-raised), or returns them in a `GqlResponse`.
+Interceptors added after it see the error in `onError`. Either way, the API
+method still reports the errors as usual: it throws `GraphQLException`
+(with the `DioException` in `dioException`), or returns them in a
+`GqlResponse`.
 
 ## Retry
 

@@ -20,6 +20,13 @@ abstract final class GqlExtra {
 
   /// Whether the request is a multipart upload.
   static const hasUploads = 'gql.hasUploads';
+
+  /// The [GqlKeys] of the operation, so interceptors read the body with the
+  /// same key names. `GqlOperation.of(options)` reads it.
+  static const keys = 'gql.keys';
+
+  /// How many times `GqlInterceptor.retry` has resent the request.
+  static const retries = 'gql.retries';
 }
 
 /// A decoded GraphQL response, before the root field is parsed.
@@ -198,6 +205,7 @@ abstract final class GqlRuntime {
         GqlExtra.operationName: operationName,
         GqlExtra.operationType: operationType,
         GqlExtra.hasUploads: hasUploads,
+        GqlExtra.keys: keys,
       },
     );
 

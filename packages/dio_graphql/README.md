@@ -261,11 +261,39 @@ a whole API or for one operation:
 
 ## Dio integration
 
-dio_graphql adds nothing to your Dio. Each request carries
-`GqlExtra.operationName`, `GqlExtra.operationType` and `GqlExtra.hasUploads`
-in `RequestOptions.extra`, so your interceptors can log, retry or refresh
-tokens per operation. In an interceptor, `GqlRawResult.parseErrors` reads
-the GraphQL errors from a response body.
+dio_graphql adds nothing to your Dio. Each request carries its operation
+name and type, whether it has uploads, and its `GqlKeys` in
+`RequestOptions.extra` (see `GqlExtra`), so your interceptors can log, retry
+or refresh tokens per operation.
+
+`GqlInterceptor` is an abstract interceptor that reads those for you:
+
+```dart
+class AuthInterceptor extends GqlInterceptor {
+  AuthInterceptor(this.dio, this.tokens);
+  final Dio dio;
+  final TokenStore tokens;
+
+  @override
+  void onOperation(RequestOptions options, GqlOperation operation) {
+    options.headers['Authorization'] = 'Bearer ${tokens.access}';
+  }
+
+  @override
+  Future<Response<dynamic>?> onResult(GqlResult result) async {
+    if (!result.hasErrorCode(const ['UNAUTHENTICATED']) ||
+        result.operation.retries > 0) {
+      return null;
+    }
+    await tokens.refresh();
+    return retry(dio, result.options); // sends it again, uploads included
+  }
+}
+```
+
+`GqlResult` has the response or Dio error, and the body's `data`, `errors`
+and `extensions` read with the operation's `GqlKeys`. Requests that are not
+GraphQL pass through untouched.
 
 Per call there are `@Header`, `@StaticHeaders`, `@Extra`, `@CancelRequest`,
 `@SendProgress` and `@ReceiveProgress`. `@StaticHeaders` and `@Extra` also
@@ -275,8 +303,8 @@ go on the API class, for every query and mutation. The endpoint is the factory's
 ## Learn more
 
 - [Cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md):
-  auth refresh, retry, logging, uploads, unions, pagination, subscriptions
-  and server conventions.
+  interceptors and auth refresh, retry, logging, uploads, unions,
+  pagination, subscriptions and server conventions.
 - [Migrating from retrofit](https://github.com/gktirkha/dio_gql/blob/master/docs/migrating-from-retrofit.md)
 - [Example package](https://github.com/gktirkha/dio_gql/tree/master/example),
   tested against a fake server.
