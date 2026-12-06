@@ -1,3 +1,15 @@
+## 1.1.0
+
+* `GqlKeys` names the request keys (`query`, `operationName`, `variables`)
+  and response keys (`data`, `errors`, `extensions`) for servers that use
+  other names: `@GraphQLApi(keys: ...)` for an API, `keys:` on `@Query`,
+  `@Mutation` and `@Subscription` for one operation, and `GqlRequest.keys`
+  for subscription transports.
+* Queries over GET: `@GraphQLApi(queryMethod: GqlMethod.get)` for an API or
+  `@Query(..., method: GqlMethod.get)` for one query sends the query in the
+  URL, for HTTP caches and CDNs. Mutations and uploads stay POST; GET
+  requests get `Apollo-Require-Preflight` like uploads do.
+
 ## 1.0.0
 
 * **Breaking:** `Pager<T>` is now `Pager<T, K>` and works with any page
@@ -13,15 +25,6 @@
   your Dio; handle GraphQL errors in your own interceptors, as the
   [cookbook](https://github.com/gktirkha/dio_gql/blob/master/docs/cookbook.md#auth-refresh-on-unauthenticated)
   shows.
-* `GqlKeys` names the request keys (`query`, `operationName`, `variables`)
-  and response keys (`data`, `errors`, `extensions`) for servers that use
-  other names: `@GraphQLApi(keys: ...)` for an API, `keys:` on `@Query`,
-  `@Mutation` and `@Subscription` for one operation, and `GqlRequest.keys`
-  for subscription transports.
-* Queries over GET: `@GraphQLApi(queryMethod: GqlMethod.get)` for an API or
-  `@Query(..., method: GqlMethod.get)` for one query sends the query in the
-  URL, for HTTP caches and CDNs. Mutations and uploads stay POST; GET
-  requests get `Apollo-Require-Preflight` like uploads do.
 * `Pager.nextKey`; `reset()` now drops a page that is still loading.
 
 ## 0.0.2
