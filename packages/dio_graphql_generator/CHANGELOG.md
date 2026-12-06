@@ -1,3 +1,8 @@
+## 1.2.1
+
+* Passes `GqlKeys.fileSuffix` to each call.
+* Requires dio_graphql 1.2.1.
+
 ## 1.2.0
 
 * Passes the multipart names of `GqlKeys` (`operations`, `map`,

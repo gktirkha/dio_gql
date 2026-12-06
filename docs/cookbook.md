@@ -46,6 +46,9 @@ variables, and file parts named `0`, `1`, … Rename those too:
 ```dart
 @GraphQLApi(keys: GqlKeys(operations: 'ops', map: 'files', filePrefix: r'$'))
 // fields `ops` and `files`; file parts `$0`, `$1`, …
+
+@GraphQLApi(keys: GqlKeys(filePrefix: 'file_', fileSuffix: '_upload'))
+// file parts `file_0_upload`, `file_1_upload`, …
 ```
 
 `GraphQLError.code` reads `extensions.code`, then `code` on the error

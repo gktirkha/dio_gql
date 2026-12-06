@@ -576,7 +576,7 @@ abstract class Api {
 
     test('multipart names are passed on', () async {
       final r = await generate('''
-@GraphQLApi(keys: GqlKeys(map: 'files', filePrefix: r'\$'))
+@GraphQLApi(keys: GqlKeys(map: 'files', filePrefix: r'\$', fileSuffix: '_f'))
 abstract class Api {
   factory Api(Dio dio, {String? baseUrl}) = _Api;
 
@@ -587,7 +587,9 @@ abstract class Api {
       expect(r.errors, isEmpty);
       expect(
         r.output,
-        contains(r"keys: const GqlKeys(map: 'files', filePrefix: '\$'),"),
+        contains(
+          r"keys: const GqlKeys(map: 'files', filePrefix: '\$', fileSuffix: '_f'),",
+        ),
       );
     });
 

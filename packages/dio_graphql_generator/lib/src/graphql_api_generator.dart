@@ -776,6 +776,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     'operations': 'operations',
     'map': 'map',
     'filePrefix': '',
+    'fileSuffix': '',
     'errorCode': 'code',
   };
 

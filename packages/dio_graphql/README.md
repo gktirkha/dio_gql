@@ -46,11 +46,11 @@ query GetUser($id: ID!) {
 ```yaml
 dependencies:
   dio: ^5.11.0
-  dio_graphql: ^1.2.0
+  dio_graphql: ^1.2.1
 
 dev_dependencies:
   build_runner: any
-  dio_graphql_generator: ^1.2.0
+  dio_graphql_generator: ^1.2.1
 ```
 
 ```bash

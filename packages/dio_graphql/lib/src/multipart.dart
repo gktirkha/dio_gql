@@ -71,7 +71,7 @@ FormData buildMultipartBody(
   final parts = <MapEntry<String, MultipartFile>>[];
   var i = 0;
   for (final e in files.entries) {
-    final key = '${keys.filePrefix}${i++}';
+    final key = '${keys.filePrefix}${i++}${keys.fileSuffix}';
     map[key] = e.value;
     parts.add(MapEntry(key, e.key.toMultipartFile()));
   }

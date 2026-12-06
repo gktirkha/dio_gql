@@ -1,3 +1,9 @@
+## 1.2.1
+
+* `GqlKeys.fileSuffix` adds a suffix to multipart file part names, after
+  `filePrefix` and the index: `file_0_upload` with
+  `GqlKeys(filePrefix: 'file_', fileSuffix: '_upload')`.
+
 ## 1.2.0
 
 * `GqlKeys.operations`, `GqlKeys.map` and `GqlKeys.filePrefix` name the

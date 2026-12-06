@@ -393,18 +393,38 @@ void main() {
           'a': file,
           'b': GqlUpload.fromBytes([2], filename: 'b.png'),
         },
-        keys: const GqlKeys(operations: 'ops', map: 'files', filePrefix: r'\$'),
+        keys: const GqlKeys(operations: 'ops', map: 'files', filePrefix: r'$'),
       );
       final body = adapter.bodies.single;
       expect(body, contains('name="ops"'));
       expect(body, isNot(contains('name="operations"')));
       final map = RegExp(r'name="files"\r\n\r\n(.*?)\r\n').firstMatch(body)!;
       expect(jsonDecode(map.group(1)!), {
-        r'\$0': ['variables.a'],
-        r'\$1': ['variables.b'],
+        r'$0': ['variables.a'],
+        r'$1': ['variables.b'],
       });
-      expect(body, contains(r'name="\$0"; filename="a.png"'));
-      expect(body, contains(r'name="\$1"; filename="b.png"'));
+      expect(body, contains(r'name="$0"; filename="a.png"'));
+      expect(body, contains(r'name="$1"; filename="b.png"'));
+    });
+
+    test('add a suffix to file parts', () async {
+      await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'mutation Up(\$a: Upload!) { up }',
+        operationName: 'Up',
+        operationType: 'mutation',
+        variables: {
+          'a': GqlUpload.fromBytes([1], filename: 'a.png'),
+        },
+        keys: const GqlKeys(filePrefix: 'file_', fileSuffix: '_upload'),
+      );
+      final body = adapter.bodies.single;
+      final map = RegExp(r'name="map"\r\n\r\n(.*?)\r\n').firstMatch(body)!;
+      expect(jsonDecode(map.group(1)!), {
+        'file_0_upload': ['variables.a'],
+      });
+      expect(body, contains('name="file_0_upload"; filename="a.png"'));
     });
 
     test('read errors from a non-2xx body', () async {

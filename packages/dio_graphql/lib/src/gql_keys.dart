@@ -22,6 +22,7 @@ class GqlKeys {
     this.operations = 'operations',
     this.map = 'map',
     this.filePrefix = '',
+    this.fileSuffix = '',
     this.errorCode = 'code',
   });
 
@@ -54,9 +55,14 @@ class GqlKeys {
   /// from the error itself. Convention: `code` (`extensions.code`).
   final String errorCode;
 
-  /// Prefix of multipart file part names, which are the prefix and an index:
-  /// `0`, `1`, … by default (spec), `$0`, `$1`, … with `filePrefix: r'$'`.
+  /// Prefix of multipart file part names, which are [filePrefix], an index
+  /// and [fileSuffix]: `0`, `1`, … by default (spec), `$0`, `$1`, … with
+  /// `filePrefix: r'$'`.
   final String filePrefix;
+
+  /// Suffix of multipart file part names: `file_0_upload`, … with
+  /// `filePrefix: 'file_', fileSuffix: '_upload'`. See [filePrefix].
+  final String fileSuffix;
 
   /// The request body for one operation.
   Map<String, dynamic> request({
