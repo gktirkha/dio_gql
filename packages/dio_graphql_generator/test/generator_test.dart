@@ -319,6 +319,117 @@ abstract class Api {
     });
   });
 
+  group('generic models', () {
+    const page = '''
+class Page<T> {
+  Page(this.totalCount, this.results);
+  factory Page.fromJson(
+    Map<String, dynamic> json,
+    T Function(Object? json) fromJsonT,
+  ) => throw UnimplementedError();
+  final int totalCount;
+  final List<T> results;
+}
+
+class Range<T> {
+  Range(this.from, this.to);
+  factory Range.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final T from;
+  final T to;
+  Map<String, dynamic> toJson(Object? Function(T value) toJsonT) =>
+      throw UnimplementedError();
+}
+''';
+
+    test('fromJson gets a converter per type argument', () async {
+      final r = await generate('''
+$page
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<Page<Tag>> tags({int? limit, int? offset});
+
+  @Query('counts')
+  Future<Page<int>?> counts();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(
+        out,
+        contains(r'''
+query Tags($limit: Int, $offset: Int) {
+  tags(limit: $limit, offset: $offset) {
+    totalCount
+    results {
+      name
+    }
+  }
+}'''),
+      );
+      // Collapse the formatter's line breaks.
+      final flat = out.replaceAll(RegExp(r'\s+'), ' ');
+      expect(
+        flat,
+        contains(
+          'Page<Tag>.fromJson( json as Map<String, dynamic>, '
+          '(v0) => Tag.fromJson(v0 as Map<String, dynamic>), )',
+        ),
+      );
+      expect(
+        flat,
+        contains(
+          'Page<int>.fromJson( json as Map<String, dynamic>, '
+          '(v0) => (v0 as num).toInt(), )',
+        ),
+      );
+    });
+
+    test('toJson gets a converter per type argument', () async {
+      final r = await generate('''
+$page
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags(@Arg(type: 'DateRange!') Range<DateTime> range);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains("'range': range.toJson((v0) => v0.toIso8601String())"),
+      );
+    });
+
+    test('fromJson converters must match the type arguments', () async {
+      final r = await generate('''
+class Pair<A> {
+  Pair(this.a);
+  factory Pair.fromJson(
+    Map<String, dynamic> json,
+    A Function(Object? json) fromJsonA,
+    A Function(Object? json) fromJsonB,
+  ) => throw UnimplementedError();
+  final A a;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('pair')
+  Future<Pair<Tag>> pair();
+}
+''');
+      expect(r.errors.join(), contains('takes 2 converter(s)'));
+    });
+  });
+
   group('build errors', () {
     Future<void> expectError(String api, String message) async {
       final r = await generate(api);

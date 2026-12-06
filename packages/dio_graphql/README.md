@@ -50,7 +50,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: any
-  dio_graphql_generator: ^0.0.2
+  dio_graphql_generator: ^0.0.3
 ```
 
 ```bash
@@ -77,7 +77,8 @@ dart run build_runner build
   keeps errors and partial data; `Future<void>` only checks for errors.
 - **Subscriptions:** `@Subscription` → `Stream<T>` over `WebSocketTransport`
   (`graphql-transport-ws` or legacy), with reconnect and `connectionParams`.
-- **Pagination:** `Connection<T>` results and fields, and `Pager<T>`.
+- **Pagination:** `Connection<T>` results and fields, `Pager<T>`, and your
+  own page models, including generic ones such as `Page<T>`.
 - **File uploads** with `GqlUpload`, as a parameter or inside input classes,
   sent with the GraphQL multipart request spec.
 - **Hand-written documents** when you need them: `@Query.document('...')` or

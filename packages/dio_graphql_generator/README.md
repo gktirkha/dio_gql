@@ -8,7 +8,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: any
-  dio_graphql_generator: ^0.0.2
+  dio_graphql_generator: ^0.0.3
 ```
 
 ## Options

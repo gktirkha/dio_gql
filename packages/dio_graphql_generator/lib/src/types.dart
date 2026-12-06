@@ -663,7 +663,12 @@ class TypeHelper {
         _ => expr,
       };
     }
-    if (hasToJson(t)) return '$expr.toJson()';
+    if (hasToJson(t)) {
+      final converters = _takesTypeConverters(t)
+          ? _typeConverters(t, depth, (arg, v) => serialize(arg, v, depth + 1))
+          : '';
+      return '$expr.toJson($converters)';
+    }
     if (_isScalar(t)) return '$expr.toString()';
     return expr;
   }
@@ -781,8 +786,53 @@ class TypeHelper {
         element: blame,
       );
     }
-    final paramType = fromJson.formalParameters.first.type.getDisplayString();
-    return '$display.fromJson($expr as $paramType)';
+    final params = fromJson.formalParameters;
+    final paramType = params.first.type.getDisplayString();
+    final positional = params.where((p) => p.isPositional).length;
+    if (positional > 1 && positional - 1 != t.typeArguments.length) {
+      throw InvalidGenerationSource(
+        '`$display.fromJson` takes ${positional - 1} converter(s), but the '
+        'type has ${t.typeArguments.length} type argument(s).',
+        element: blame,
+      );
+    }
+    final converters = positional > 1
+        ? ', ${_typeConverters(t, depth, (arg, v) => deserialize(arg, v, blame, depth + 1))}'
+        : '';
+    return '$display.fromJson($expr as $paramType$converters)';
+  }
+
+  /// One converter per type argument of [t], such as `(v0) => v0.toJson()`,
+  /// for classes with json_serializable's `genericArgumentFactories`.
+  static String _typeConverters(
+    InterfaceType t,
+    int depth,
+    String Function(DartType arg, String v) convert,
+  ) {
+    final v = 'v$depth';
+    return [for (final arg in t.typeArguments) '($v) => ${convert(arg, v)}']
+        .join(', ');
+  }
+
+  /// Whether `toJson` on [t] takes a converter per type argument: a declared
+  /// `toJson` with positional parameters, or generated code with
+  /// `genericArgumentFactories: true`.
+  static bool _takesTypeConverters(InterfaceType t) {
+    if (t.typeArguments.isEmpty) return false;
+    for (final s in [t, ...t.allSupertypes]) {
+      for (final m in s.element.methods) {
+        if (m.name == 'toJson' && !m.isStatic) {
+          return m.formalParameters.any((p) => p.isPositional);
+        }
+      }
+    }
+    for (final checker in [freezedChecker, jsonSerializableChecker]) {
+      final a = checker.firstAnnotationOf(t.element, throwOnUnresolved: false);
+      if (a?.getField('genericArgumentFactories')?.toBoolValue() ?? false) {
+        return true;
+      }
+    }
+    return false;
   }
 }
 

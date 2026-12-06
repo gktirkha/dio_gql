@@ -17,7 +17,7 @@ dependencies:
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^0.0.2
+  dio_graphql_generator: ^0.0.3
   json_serializable: ^6.15.2
 ```
 

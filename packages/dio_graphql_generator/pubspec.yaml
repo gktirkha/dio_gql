@@ -1,6 +1,6 @@
 name: dio_graphql_generator
 description: Code generator for dio_graphql. Builds GraphQL operations and Dio calls from annotated API classes and model types.
-version: 0.0.2
+version: 0.0.3
 repository: https://github.com/gktirkha/dio_gql
 resolution: workspace
 
