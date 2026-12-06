@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:analyzer/dart/constant/value.dart';
 import 'package:analyzer/dart/element/element.dart';
 import 'package:analyzer/dart/element/nullability_suffix.dart';
@@ -8,14 +10,35 @@ import 'checkers.dart';
 import 'document.dart';
 import 'naming.dart';
 
+/// State shared while building one operation's selection.
+class SelectionContext {
+  /// Named fragments, in the order they were completed.
+  final fragments = <String, FragmentDefinitionNode>{};
+
+  /// Variables referenced by directives and [GqlVar] arguments.
+  final usedVariables = <String>{};
+
+  final _building = <String>{};
+}
+
 /// Turns Dart types into GraphQL selections, variable types and the
 /// expressions that convert values to and from JSON.
 class TypeHelper {
   /// Creates a [TypeHelper].
-  TypeHelper({required this.uploadScalar});
+  TypeHelper({
+    required this.uploadScalar,
+    this.scalars = const {},
+    this.recursionDepth = 0,
+  });
 
   /// GraphQL scalar name for `GqlUpload`.
   final String uploadScalar;
+
+  /// Custom scalars: Dart type name → GraphQL scalar name.
+  final Map<String, String> scalars;
+
+  /// Default for `@GqlRecursion(maxDepth:)` on recursive fields.
+  final int recursionDepth;
 
   // --- classification -----------------------------------------------------
 
@@ -36,6 +59,12 @@ class TypeHelper {
       ? (t as InterfaceType).typeArguments.single
       : null;
 
+  /// Node type of a `Connection<T>`, otherwise `null`.
+  static DartType? connectionNode(DartType t) =>
+      t is InterfaceType && connectionChecker.isExactlyType(t)
+      ? t.typeArguments.single
+      : null;
+
   static bool _isMap(DartType t) => _isCore(t, 'Map');
 
   static bool _isAny(DartType t) =>
@@ -54,14 +83,26 @@ class TypeHelper {
     'BigInt', 'Uri',
   };
 
+  bool _isScalar(DartType t) =>
+      t is InterfaceType && scalars.containsKey(t.element.name);
+
   /// Whether [t] is a leaf in a selection set (no sub-selection).
-  static bool _isLeaf(DartType t) =>
+  bool _isLeaf(DartType t) =>
       _isAny(t) ||
       _isMap(t) ||
       _isEnum(t) ||
+      _isScalar(t) ||
       (t is InterfaceType &&
           t.element.library.isInSdk &&
           _valueTypes.contains(t.element.name));
+
+  /// Whether [type] (after unwrapping lists) is a leaf.
+  bool selectionIsLeaf(DartType type) {
+    final element = iterableElement(type);
+    if (element != null) return selectionIsLeaf(element);
+    if (connectionNode(type) != null) return false;
+    return _isLeaf(type);
+  }
 
   /// Whether instances of [t] can be sent with `toJson()`: a declared or
   /// inherited `toJson` method, or a freezed / json_serializable class whose
@@ -94,21 +135,72 @@ class TypeHelper {
     return false;
   }
 
+  /// Whether a model field may be absent from the response: nullable or
+  /// with a default value.
+  static bool canBeMissing(Element e, DartType type) {
+    if (isNullable(type)) return true;
+    if (e is FormalParameterElement && e.hasDefaultValue) return true;
+    if (freezedDefaultChecker.hasAnnotationOf(e, throwOnUnresolved: false)) {
+      return true;
+    }
+    final key = jsonKeyChecker.firstAnnotationOf(e, throwOnUnresolved: false);
+    final dv = key?.getField('defaultValue');
+    return dv != null && !dv.isNull;
+  }
+
   // --- selection sets -----------------------------------------------------
 
   /// The selection set for [type], or `null` if it is a leaf.
   ///
-  /// [path] is the chain of model names used to report cycles.
-  List<FieldNode>? selectionFor(
+  /// [trail] describes where we are, for messages; [classes] lists the
+  /// model classes above this point, for recursion limits.
+  List<SelectionNode>? selectionFor(
     DartType type,
-    Element blame, [
-    List<String> path = const [],
-  ]) {
+    Element blame,
+    SelectionContext ctx, {
+    List<String> trail = const [],
+    List<String> classes = const [],
+  }) {
     final element = iterableElement(type);
-    if (element != null) return selectionFor(element, blame, path);
+    if (element != null) {
+      return selectionFor(element, blame, ctx, trail: trail, classes: classes);
+    }
+    final node = connectionNode(type);
+    if (node != null) {
+      return [
+        FieldNode(
+          'edges',
+          children: [
+            FieldNode('cursor'),
+            FieldNode(
+              'node',
+              children: selectionFor(
+                node,
+                blame,
+                ctx,
+                trail: [...trail, 'edges', 'node'],
+                classes: classes,
+              ),
+            ),
+          ],
+        ),
+        FieldNode(
+          'pageInfo',
+          children: [
+            for (final f in const [
+              'hasNextPage',
+              'hasPreviousPage',
+              'startCursor',
+              'endCursor',
+            ])
+              FieldNode(f),
+          ],
+        ),
+      ];
+    }
     if (isUpload(type)) {
       throw InvalidGenerationSource(
-        'GqlUpload can only be sent, not returned (${path.join('.')}).',
+        'GqlUpload can only be sent, not returned (${trail.join('.')}).',
         element: blame,
       );
     }
@@ -116,112 +208,361 @@ class TypeHelper {
     if (type is! InterfaceType || type.element is! ClassElement) {
       throw InvalidGenerationSource(
         'Unsupported type `${type.getDisplayString()}` in a GraphQL result '
-        '(${path.join('.')}).',
+        '(${trail.join('.')}).',
         element: blame,
       );
     }
 
-    final name = type.element.name ?? '?';
-    if (path.contains(name)) {
+    final cls = type.element as ClassElement;
+    final fragment = gqlFragmentChecker.firstAnnotationOf(
+      cls,
+      throwOnUnresolved: false,
+    );
+    if (fragment == null) {
+      return _objectSelection(type, blame, ctx, trail, classes);
+    }
+
+    final reader = ConstantReader(fragment);
+    final name = reader.peek('name')?.stringValue ?? '${cls.name}Fields';
+    final on = reader.peek('on')?.stringValue ?? cls.name!;
+    if (ctx._building.contains(name)) {
       throw InvalidGenerationSource(
-        'Recursive model: ${[...path, name].join(' → ')}. '
-        'Use a separate model for the nested level.',
+        'Fragment `$name` contains itself (${trail.join(' → ')}). GraphQL '
+        'fragments cannot be recursive; remove @GqlFragment from '
+        '`${cls.name}` or the recursive field.',
         element: blame,
       );
     }
-    final nextPath = [...path, name];
-    return [
-      for (final f in modelFields(type, blame))
-        FieldNode(
-          f.name,
-          children: f.isLeaf
-              ? null
-              : selectionFor(f.type, blame, [...nextPath, f.name]),
-        ),
-    ];
+    if (!ctx.fragments.containsKey(name)) {
+      ctx._building.add(name);
+      final children = _objectSelection(type, blame, ctx, trail, classes);
+      ctx._building.remove(name);
+      ctx.fragments[name] = FragmentDefinitionNode(name, on, children);
+    }
+    return [FragmentSpreadNode(name)];
   }
 
-  /// The JSON fields of a json_serializable / freezed model.
-  List<ModelField> modelFields(InterfaceType type, Element blame) {
+  List<SelectionNode> _objectSelection(
+    InterfaceType type,
+    Element blame,
+    SelectionContext ctx,
+    List<String> trail,
+    List<String> classes,
+  ) {
     final cls = type.element as ClassElement;
-    final name = cls.name;
-    final fromJson = cls.getNamedConstructor('fromJson');
-    if (fromJson == null) {
+    final name = cls.name!;
+    if (cls.getNamedConstructor('fromJson') == null) {
       throw InvalidGenerationSource(
         '`$name` has no `fromJson` constructor. Result types must be '
         'json_serializable or freezed classes.',
         element: blame,
       );
     }
-
+    final nextTrail = [...trail, name];
+    final nextClasses = [...classes, name];
     final classRename = _fieldRename(cls);
-    final fields = <ModelField>[];
 
-    if (freezedChecker.hasAnnotationOf(cls, throwOnUnresolved: false)) {
-      final factories = [
-        for (final c in type.constructors)
-          if (c.isFactory && c.name != 'fromJson') c,
-      ];
-      if (factories.length != 1) {
-        throw InvalidGenerationSource(
-          '`$name` has ${factories.length} factory constructors. Freezed '
-          'unions are not supported yet; use a class with one factory.',
-          element: blame,
+    final freezed = freezedChecker.firstAnnotationOf(
+      cls,
+      throwOnUnresolved: false,
+    );
+    if (freezed == null) {
+      return _fieldSelections(
+        _classFields(type, classRename, blame, ctx),
+        blame,
+        ctx,
+        nextTrail,
+        nextClasses,
+      );
+    }
+
+    final factories = [
+      for (final c in type.constructors)
+        if (c.isFactory && c.name != 'fromJson') c,
+    ];
+    if (factories.isEmpty) {
+      throw InvalidGenerationSource(
+        '`$name` has no factory constructor.',
+        element: blame,
+      );
+    }
+    if (factories.length == 1) {
+      return _fieldSelections(
+        _ctorFields(factories.single, classRename, blame, ctx),
+        blame,
+        ctx,
+        nextTrail,
+        nextClasses,
+      );
+    }
+
+    // A freezed union: one inline fragment per constructor, keyed by
+    // __typename (aliased to the union key freezed reads).
+    final unionKey =
+        freezed.getField('unionKey')?.toStringValue() ?? 'runtimeType';
+    final unionCase = _enumName(freezed.getField('unionValueCase'));
+    return [
+      FieldNode(
+        '__typename',
+        alias: unionKey == '__typename' ? null : unionKey,
+      ),
+      for (final c in factories)
+        InlineFragmentNode(
+          _unionValue(c, unionCase),
+          _fieldSelections(
+            _ctorFields(c, classRename, blame, ctx),
+            blame,
+            ctx,
+            [...nextTrail, _unionValue(c, unionCase)],
+            nextClasses,
+          ),
+        ),
+    ];
+  }
+
+  static String _unionValue(ConstructorElement c, String? unionCase) {
+    final explicit = freezedUnionValueChecker.firstAnnotationOf(
+      c,
+      throwOnUnresolved: false,
+    );
+    final value = explicit?.getField('value')?.toStringValue();
+    if (value != null) return value;
+    final name = c.name == null || c.name == 'new' ? 'default' : c.name!;
+    return applyFieldRename(name, unionCase);
+  }
+
+  List<SelectionNode> _fieldSelections(
+    List<ModelField> fields,
+    Element blame,
+    SelectionContext ctx,
+    List<String> trail,
+    List<String> classes,
+  ) {
+    final out = <SelectionNode>[];
+    for (final f in fields) {
+      final fieldTrail = [...trail, f.name];
+      List<SelectionNode>? children;
+      if (!f.isLeaf) {
+        final target = _targetClass(f.type);
+        if (target != null && classes.contains(target)) {
+          final allowed = f.recursion ?? recursionDepth;
+          if (allowed <= 0) {
+            throw InvalidGenerationSource(
+              'Recursive model: ${[...fieldTrail, target].join(' → ')}. '
+              'Add @GqlRecursion(maxDepth: n) to `${f.name}`, set the '
+              '`recursion_depth` option, or use a separate model.',
+              element: blame,
+            );
+          }
+          if (classes.where((c) => c == target).length > allowed) {
+            if (!canBeMissing(f.element, f.type)) {
+              throw InvalidGenerationSource(
+                '`${f.name}` in ${trail.last} must be nullable or have a '
+                'default value: it is left out below the recursion limit.',
+                element: blame,
+              );
+            }
+            continue;
+          }
+        }
+        children = selectionFor(
+          f.type,
+          blame,
+          ctx,
+          trail: fieldTrail,
+          classes: classes,
         );
       }
-      final ctor = factories.single;
-      final rename = _fieldRename(ctor) ?? classRename;
-      for (final p in ctor.formalParameters) {
-        final f = _field(p, p.type, rename);
-        if (f != null) fields.add(f);
-      }
-    } else {
-      final chain = <InterfaceType>[
-        ...type.allSupertypes.where(
-          (s) => s.element is ClassElement && !s.element.library.isInSdk,
+      out.add(
+        FieldNode(
+          f.field,
+          alias: f.field == f.name ? null : f.name,
+          arguments: Map.of(f.arguments),
+          directives: List.of(f.directives),
+          children: children,
         ),
-      ].reversed.toList()..add(type);
-      final seen = <String>{};
-      for (final t in chain) {
-        for (final fe in t.element.fields) {
-          final fname = fe.name;
-          if (fe.isStatic || !fe.isOriginDeclaration || fname == null) continue;
-          if (!seen.add(fname)) continue;
-          final ftype = type.getGetter(fname)?.returnType ?? fe.type;
-          final f = _field(fe, ftype, classRename);
-          if (f != null) fields.add(f);
-        }
+      );
+    }
+    return out;
+  }
+
+  /// Name of the model class at the bottom of lists / connections.
+  String? _targetClass(DartType t) {
+    final inner = iterableElement(t) ?? connectionNode(t);
+    if (inner != null) return _targetClass(inner);
+    return t is InterfaceType && t.element is ClassElement
+        ? t.element.name
+        : null;
+  }
+
+  List<ModelField> _ctorFields(
+    ConstructorElement ctor,
+    String? classRename,
+    Element blame,
+    SelectionContext ctx,
+  ) {
+    final rename = _fieldRename(ctor) ?? classRename;
+    return [
+      for (final p in ctor.formalParameters)
+        ?_field(p, p.type, rename, blame, ctx),
+    ];
+  }
+
+  List<ModelField> _classFields(
+    InterfaceType type,
+    String? rename,
+    Element blame,
+    SelectionContext ctx,
+  ) {
+    final chain = <InterfaceType>[
+      ...type.allSupertypes.where(
+        (s) => s.element is ClassElement && !s.element.library.isInSdk,
+      ),
+    ].reversed.toList()..add(type);
+    final seen = <String>{};
+    final fields = <ModelField>[];
+    for (final t in chain) {
+      for (final fe in t.element.fields) {
+        final fname = fe.name;
+        if (fe.isStatic || !fe.isOriginDeclaration || fname == null) continue;
+        if (!seen.add(fname)) continue;
+        final ftype = type.getGetter(fname)?.returnType ?? fe.type;
+        final f = _field(fe, ftype, rename, blame, ctx);
+        if (f != null) fields.add(f);
       }
     }
     return fields;
   }
 
-  ModelField? _field(Element e, DartType type, String? rename) {
+  ModelField? _field(
+    Element e,
+    DartType type,
+    String? rename,
+    Element blame,
+    SelectionContext ctx,
+  ) {
     final key = jsonKeyChecker.firstAnnotationOf(e, throwOnUnresolved: false);
     final reader = key == null ? null : ConstantReader(key);
-    if (reader != null) {
-      if (reader.peek('ignore')?.boolValue == true ||
-          reader.peek('includeFromJson')?.boolValue == false) {
-        return null;
-      }
+    if (reader != null &&
+        (reader.peek('ignore')?.boolValue == true ||
+            reader.peek('includeFromJson')?.boolValue == false)) {
+      return null;
     }
     final dartName = e.name!;
+    String where() => '`$dartName` in `${e.enclosingElement?.name}`';
+
+    if (gqlIgnoreChecker.hasAnnotationOf(e, throwOnUnresolved: false)) {
+      if (!canBeMissing(e, type)) {
+        throw InvalidGenerationSource(
+          '${where()} has @GqlIgnore, so it must be nullable or have a '
+          'default value.',
+          element: blame,
+        );
+      }
+      return null;
+    }
+
     final jsonName =
         reader?.peek('name')?.stringValue ?? applyFieldRename(dartName, rename);
+    final alias = gqlAliasChecker
+        .firstAnnotationOf(e, throwOnUnresolved: false)
+        ?.getField('field')
+        ?.toStringValue();
+
+    final arguments = <String, String>{};
+    final args = gqlArgsChecker
+        .firstAnnotationOf(e, throwOnUnresolved: false)
+        ?.getField('args')
+        ?.toMapValue();
+    if (args != null) {
+      for (final entry in args.entries) {
+        final name = entry.key?.toStringValue();
+        if (name == null || !isGraphQLName(name)) {
+          throw InvalidGenerationSource(
+            '@GqlArgs on ${where()}: `$name` is not a valid argument name.',
+            element: blame,
+          );
+        }
+        arguments[name] = _gqlLiteral(entry.value, ctx, blame, where);
+      }
+    }
+
+    final directives = <String>[];
+    for (final (checker, directive) in [
+      (gqlIncludeChecker, 'include'),
+      (gqlSkipIfChecker, 'skip'),
+    ]) {
+      final variable = checker
+          .firstAnnotationOf(e, throwOnUnresolved: false)
+          ?.getField('variable')
+          ?.toStringValue();
+      if (variable == null) continue;
+      if (!canBeMissing(e, type)) {
+        throw InvalidGenerationSource(
+          '${where()} has a @$directive condition, so it must be nullable or '
+          'have a default value.',
+          element: blame,
+        );
+      }
+      ctx.usedVariables.add(variable);
+      directives.add('@$directive(if: \$$variable)');
+    }
+
+    final recursion = gqlRecursionChecker
+        .firstAnnotationOf(e, throwOnUnresolved: false)
+        ?.getField('maxDepth')
+        ?.toIntValue();
     final customParse =
         (reader?.peek('fromJson') != null) || _hasConverterAnnotation(e);
     return ModelField(
+      element: e,
       name: jsonName,
+      field: alias ?? jsonName,
       type: type,
       isLeaf: customParse || selectionIsLeaf(type),
+      arguments: arguments,
+      directives: directives,
+      recursion: recursion,
     );
   }
 
-  /// Whether [type] (after unwrapping lists) is a leaf.
-  bool selectionIsLeaf(DartType type) {
-    final element = iterableElement(type);
-    if (element != null) return selectionIsLeaf(element);
-    return _isLeaf(type);
+  String _gqlLiteral(
+    DartObject? o,
+    SelectionContext ctx,
+    Element blame,
+    String Function() where,
+  ) {
+    if (o == null || o.isNull) return 'null';
+    final type = o.type;
+    if (type is InterfaceType && gqlEnumChecker.isExactlyType(type)) {
+      return o.getField('value')!.toStringValue()!;
+    }
+    if (type is InterfaceType && gqlVarChecker.isExactlyType(type)) {
+      final name = o.getField('name')!.toStringValue()!;
+      ctx.usedVariables.add(name);
+      return '\$$name';
+    }
+    if (type is InterfaceType && type.element is EnumElement) {
+      return o.variable!.name!;
+    }
+    final r = ConstantReader(o);
+    if (r.isString) return jsonEncode(r.stringValue);
+    if (r.isBool || r.isInt || r.isDouble) return '${r.literalValue}';
+    if (r.isList) {
+      return '[${r.listValue.map((v) => _gqlLiteral(v, ctx, blame, where)).join(', ')}]';
+    }
+    if (r.isMap) {
+      final entries = r.mapValue.entries.map(
+        (e) =>
+            '${e.key?.toStringValue()}: ${_gqlLiteral(e.value, ctx, blame, where)}',
+      );
+      return '{${entries.join(', ')}}';
+    }
+    throw InvalidGenerationSource(
+      '@GqlArgs on ${where()}: unsupported value `$o`. Use String, num, '
+      'bool, null, List, Map, an enum, GqlEnum or GqlVar.',
+      element: blame,
+    );
   }
 
   static String? _fieldRename(Element e) {
@@ -237,6 +578,29 @@ class TypeHelper {
     return o.variable?.name ?? o.getField('_name')?.toStringValue();
   }
 
+  /// Whether a variable of type [t] may contain a `GqlUpload`, looking into
+  /// lists and input classes.
+  static bool containsUpload(DartType t, [Set<String>? seen]) {
+    final inner = iterableElement(t);
+    if (inner != null) return containsUpload(inner, seen);
+    if (isUpload(t)) return true;
+    if (t is! InterfaceType ||
+        t.element is! ClassElement ||
+        t.element.library.isInSdk) {
+      return false;
+    }
+    final visited = seen ?? <String>{};
+    if (!visited.add(t.element.name ?? '')) return false;
+    final types = [
+      for (final c in t.constructors)
+        if (c.isFactory && c.name != 'fromJson')
+          for (final p in c.formalParameters) p.type,
+      for (final f in t.element.fields)
+        if (!f.isStatic && f.isOriginDeclaration) f.type,
+    ];
+    return types.any((x) => containsUpload(x, visited));
+  }
+
   // --- variables ----------------------------------------------------------
 
   /// GraphQL type for a variable of Dart type [t].
@@ -247,6 +611,8 @@ class TypeHelper {
     if (isUpload(t)) return '$uploadScalar$suffix';
     if (t is InterfaceType) {
       final name = t.element.name;
+      final scalar = scalars[name];
+      if (scalar != null) return '$scalar$suffix';
       if (t.element.library.isDartCore) {
         final scalar = switch (name) {
           'String' => 'String',
@@ -298,6 +664,7 @@ class TypeHelper {
       };
     }
     if (hasToJson(t)) return '$expr.toJson()';
+    if (_isScalar(t)) return '$expr.toString()';
     return expr;
   }
 
@@ -363,6 +730,12 @@ class TypeHelper {
     Element blame,
     int depth,
   ) {
+    final node = connectionNode(t);
+    if (node != null) {
+      final v = 'v$depth';
+      final inner = deserialize(node, v, blame, depth + 1);
+      return 'Connection.fromJson($expr as Map<String, dynamic>, ($v) => $inner)';
+    }
     final element = iterableElement(t);
     if (element != null) {
       final v = 'v$depth';
@@ -416,14 +789,38 @@ class TypeHelper {
 /// A JSON field of a model class.
 class ModelField {
   /// Creates a [ModelField].
-  ModelField({required this.name, required this.type, required this.isLeaf});
+  ModelField({
+    required this.element,
+    required this.name,
+    required this.field,
+    required this.type,
+    required this.isLeaf,
+    this.arguments = const {},
+    this.directives = const [],
+    this.recursion,
+  });
 
-  /// JSON / GraphQL field name.
+  /// The parameter or field it comes from.
+  final Element element;
+
+  /// JSON key (the response key).
   final String name;
+
+  /// GraphQL field to select; differs from [name] with `@GqlAlias`.
+  final String field;
 
   /// Dart type.
   final DartType type;
 
   /// Whether the field has no sub-selection.
   final bool isLeaf;
+
+  /// Static arguments.
+  final Map<String, String> arguments;
+
+  /// Directives.
+  final List<String> directives;
+
+  /// `@GqlRecursion(maxDepth:)`, if set.
+  final int? recursion;
 }

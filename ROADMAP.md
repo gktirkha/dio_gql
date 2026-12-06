@@ -50,36 +50,39 @@
 
 ### Field-level control
 
-- [ ] `@GqlArgs({...})`, `@Arg(path:, name:)`, `@GqlAlias`, `@GqlIgnore`, `@GqlSkip(depth:)` + global `maxDepth`
-- [ ] `@include` / `@skip` directives bound to variables
+- [x] `@GqlArgs({...})` with `GqlEnum` / `GqlVar` values, `@Arg(path:, name:)` for nested arguments
+- [x] `@GqlAlias('field')`: selects `jsonKey: field`
+- [x] `@GqlIgnore()`
+- [x] `@GqlRecursion(maxDepth:)` + global `recursion_depth` option (replaces the planned `@GqlSkip(depth:)` / `maxDepth`)
+- [x] `@GqlInclude('var')` / `@GqlSkipIf('var')` → `@include` / `@skip` bound to method parameters
 
 ### Polymorphism and fragments
 
-- [ ] Freezed unions (`unionKey: '__typename'`) → inline fragments, auto `__typename`
-- [ ] Interfaces: shared fields + per-type fragments
-- [ ] `@GqlFragment` → named reusable fragments
+- [x] Freezed unions → `__typename` + inline fragments; works with any `unionKey` (aliased) and `unionValueCase` / `@FreezedUnionValue`
+- [x] Interfaces: modelled as freezed unions over the implementing types
+- [x] `@GqlFragment` → named reusable fragments
 
 ### Subscriptions
 
-- [ ] `@Subscription('rootField')` → `Stream<T>`
-- [ ] `graphql-transport-ws` + legacy `subscriptions-transport-ws`
-- [ ] `connectionParams` auth hook (re-evaluated on reconnect)
-- [ ] Reconnect with backoff, keep-alive, auto-resubscribe
-- [ ] Pluggable `SubscriptionTransport`; build error for uploads in subscriptions
+- [x] `@Subscription('rootField')` → `Stream<T>` / `Stream<GqlResponse<T>>`
+- [x] `graphql-transport-ws` + legacy `subscriptions-transport-ws`
+- [x] `connectionParams` auth hook (re-evaluated on reconnect)
+- [x] Reconnect with backoff, ping/pong, auto-resubscribe, `maxRetries`, close-code aware
+- [x] Pluggable `SubscriptionTransport`; build error for uploads, headers and cancel tokens in subscriptions
 
 ### Scalars and pagination
 
-- [ ] Custom scalar mapping in `build.yaml` + converters
-- [ ] `Connection<T>` / `Edge<T>` / `PageInfo` + `Pager` helper
+- [x] Custom scalar mapping in `build.yaml` (`scalars: {DateTime: DateTime}`); JSON converters keep working for fields
+- [x] `Connection<T>` / `Edge<T>` / `PageInfo` + `Pager` helper
 
 ### Dio integration
 
-- [ ] `ErrorMode.dioException` so GraphQL errors flow through interceptors' `onError`
+- [x] `GqlErrorInterceptor` so GraphQL errors flow through interceptors' `onError` (replaces the planned `ErrorMode.dioException`: an interceptor the user adds, so the library still never configures Dio)
 
 ### Docs and tests
 
-- [ ] Cookbook: auth refresh on `extensions.code`, retry, logging, uploads, unions, pagination
-- [ ] `SelectionBuilder` golden tests, migration guide from retrofit
+- [x] Cookbook: auth refresh on `extensions.code`, retry, logging, uploads, unions, pagination ([docs/cookbook.md](docs/cookbook.md))
+- [x] Generator golden tests, migration guide from retrofit ([docs/migrating-from-retrofit.md](docs/migrating-from-retrofit.md))
 
 ## Deferred (post v0.2)
 

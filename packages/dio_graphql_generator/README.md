@@ -21,8 +21,18 @@ targets:
       dio_graphql_generator:dio_graphql:
         options:
           upload_scalar: Upload # GraphQL scalar used for GqlUpload variables
+          scalars: # Dart type name → GraphQL scalar, for variables and leaves
+            DateTime: DateTime
+            Map: JSON
+          recursion_depth: 0 # default @GqlRecursion depth for recursive fields
 ```
 
-Problems are reported at build time: recursive models, models without
-`fromJson`, variables whose GraphQL type cannot be inferred, and hand-written
-documents with syntax errors, the wrong operation type or undeclared variables.
+Problems are reported at build time, for example:
+
+- recursive models without `@GqlRecursion`, or models without `fromJson`
+- variables whose GraphQL type cannot be inferred
+- `@GqlInclude` / `GqlVar` variables with no matching method parameter
+- `@Arg(path:)` pointing at a missing field
+- subscriptions that do not return a `Stream`, or that send uploads or headers
+- hand-written documents with syntax errors, the wrong operation type or
+  undeclared variables

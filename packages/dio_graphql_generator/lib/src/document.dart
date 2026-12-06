@@ -1,16 +1,71 @@
-/// A field in a generated selection set.
-class FieldNode {
+/// A node in a generated selection set.
+sealed class SelectionNode {}
+
+/// A field, such as `alias: name(arg: $v) @include(if: $x) { ... }`.
+class FieldNode extends SelectionNode {
   /// Creates a [FieldNode].
-  FieldNode(this.name, {this.arguments = const {}, this.children});
+  FieldNode(
+    this.name, {
+    this.alias,
+    Map<String, String>? arguments,
+    List<String>? directives,
+    this.children,
+  }) : arguments = arguments ?? {},
+       directives = directives ?? [];
 
   /// GraphQL field name.
   final String name;
 
-  /// Argument name → variable name.
+  /// Alias, or `null`.
+  final String? alias;
+
+  /// Argument name → GraphQL value source, such as `$first` or `10`.
   final Map<String, String> arguments;
 
+  /// Directive sources, such as `@include(if: $withPosts)`.
+  final List<String> directives;
+
   /// Sub-selection, or `null` for a leaf.
-  final List<FieldNode>? children;
+  final List<SelectionNode>? children;
+
+  /// The key of this field in the response.
+  String get responseKey => alias ?? name;
+}
+
+/// An inline fragment, `... on Type { ... }`.
+class InlineFragmentNode extends SelectionNode {
+  /// Creates an [InlineFragmentNode].
+  InlineFragmentNode(this.typeCondition, this.children);
+
+  /// The type condition.
+  final String typeCondition;
+
+  /// The selection.
+  final List<SelectionNode> children;
+}
+
+/// A fragment spread, `...Name`.
+class FragmentSpreadNode extends SelectionNode {
+  /// Creates a [FragmentSpreadNode].
+  FragmentSpreadNode(this.name);
+
+  /// Fragment name.
+  final String name;
+}
+
+/// A named fragment definition.
+class FragmentDefinitionNode {
+  /// Creates a [FragmentDefinitionNode].
+  FragmentDefinitionNode(this.name, this.typeCondition, this.children);
+
+  /// Fragment name.
+  final String name;
+
+  /// The type condition.
+  final String typeCondition;
+
+  /// The selection.
+  final List<SelectionNode> children;
 }
 
 /// A variable definition such as `$id: ID!`.
@@ -33,9 +88,10 @@ class OperationNode {
     required this.name,
     required this.variables,
     required this.root,
+    this.fragments = const [],
   });
 
-  /// `query` or `mutation`.
+  /// `query`, `mutation` or `subscription`.
   final String type;
 
   /// Operation name.
@@ -47,7 +103,10 @@ class OperationNode {
   /// The single root field.
   final FieldNode root;
 
-  /// Prints the operation as a GraphQL document.
+  /// Named fragments used by the selection.
+  final List<FragmentDefinitionNode> fragments;
+
+  /// Prints the operation, followed by its fragments.
   String print() {
     final out = StringBuffer('$type $name');
     if (variables.isNotEmpty) {
@@ -56,28 +115,56 @@ class OperationNode {
       out.write(')');
     }
     out.write(' {\n');
-    _printField(out, root, 1);
+    _printSelection(out, root, 1);
     out.write('}');
+    for (final f in fragments) {
+      out.write('\n\nfragment ${f.name} on ${f.typeCondition} {\n');
+      for (final c in f.children) {
+        _printSelection(out, c, 1);
+      }
+      out.write('}');
+    }
     return out.toString();
   }
 
-  static void _printField(StringBuffer out, FieldNode field, int depth) {
-    final indent = '  ' * depth;
-    out.write('$indent${field.name}');
-    if (field.arguments.isNotEmpty) {
-      out.write('(');
-      out.write(
-        field.arguments.entries.map((e) => '${e.key}: \$${e.value}').join(', '),
-      );
-      out.write(')');
+  static void _printChildren(
+    StringBuffer out,
+    List<SelectionNode> children,
+    int depth,
+  ) {
+    out.write(' {\n');
+    for (final c in children) {
+      _printSelection(out, c, depth + 1);
     }
-    final children = field.children;
-    if (children != null) {
-      out.write(' {\n');
-      for (final c in children) {
-        _printField(out, c, depth + 1);
-      }
-      out.write('$indent}');
+    out.write('${'  ' * depth}}');
+  }
+
+  static void _printSelection(StringBuffer out, SelectionNode node, int depth) {
+    final indent = '  ' * depth;
+    switch (node) {
+      case FieldNode():
+        out.write(indent);
+        if (node.alias != null) out.write('${node.alias}: ');
+        out.write(node.name);
+        if (node.arguments.isNotEmpty) {
+          out.write('(');
+          out.write(
+            node.arguments.entries
+                .map((e) => '${e.key}: ${e.value}')
+                .join(', '),
+          );
+          out.write(')');
+        }
+        for (final d in node.directives) {
+          out.write(' $d');
+        }
+        final children = node.children;
+        if (children != null) _printChildren(out, children, depth);
+      case InlineFragmentNode():
+        out.write('$indent... on ${node.typeCondition}');
+        _printChildren(out, node.children, depth);
+      case FragmentSpreadNode():
+        out.write('$indent...${node.name}');
     }
     out.write('\n');
   }

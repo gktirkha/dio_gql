@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'graphql_error.dart';
 import 'gql_response.dart';
 import 'multipart.dart';
+import 'subscriptions.dart';
 
 /// Keys dio_graphql adds to `RequestOptions.extra`, for interceptors.
 abstract final class GqlExtra {
@@ -29,6 +30,19 @@ class GqlRawResult {
     this.dioException,
   });
 
+  /// Decodes a GraphQL result object (`data`, `errors`, `extensions`).
+  factory GqlRawResult.fromJson(
+    Map<String, dynamic> body, {
+    Response<dynamic>? response,
+    DioException? dioException,
+  }) => GqlRawResult(
+    data: (body['data'] as Map?)?.cast<String, dynamic>(),
+    errors: parseErrors(body['errors']),
+    extensions: (body['extensions'] as Map?)?.cast<String, dynamic>(),
+    response: response,
+    dioException: dioException,
+  );
+
   /// The response's `data`.
   final Map<String, dynamic>? data;
 
@@ -38,11 +52,18 @@ class GqlRawResult {
   /// The response's `extensions`.
   final Map<String, dynamic>? extensions;
 
-  /// The HTTP response.
-  final Response<dynamic> response;
+  /// The HTTP response, or `null` for subscription events.
+  final Response<dynamic>? response;
 
-  /// Set for non-2xx responses that still had a GraphQL body.
+  /// Set when Dio raised an error for a response that still had a GraphQL
+  /// body: a non-2xx status, or [GqlErrorInterceptor].
   final DioException? dioException;
+
+  /// Parses an `errors` array.
+  static List<GraphQLError> parseErrors(Object? errors) => [
+    for (final e in (errors as List?) ?? const [])
+      if (e is Map) GraphQLError.fromJson(e.cast<String, dynamic>()),
+  ];
 
   GraphQLException _exception(List<GraphQLError> errors) => GraphQLException(
     errors,
@@ -154,7 +175,7 @@ abstract final class GqlRuntime {
       // validation errors. Keep those as GraphQL errors.
       final response = e.response;
       if (response != null) {
-        final body = _asMap(response.data);
+        final body = asJsonMap(response.data);
         if (body != null && body['errors'] is List) {
           return _decode(response, dioException: e);
         }
@@ -163,11 +184,37 @@ abstract final class GqlRuntime {
     }
   }
 
+  /// Starts a subscription on [transport]. Called by generated code.
+  static Stream<GqlRawResult> subscribe(
+    SubscriptionTransport? transport, {
+    required String document,
+    required String? operationName,
+    Map<String, dynamic> variables = const {},
+  }) {
+    if (transport == null) {
+      throw StateError(
+        'No SubscriptionTransport. Pass `subscriptionTransport:` to the API '
+        'factory, for example a WebSocketTransport.',
+      );
+    }
+    final extracted = extractUploads(variables);
+    if (extracted.files.isNotEmpty) {
+      throw ArgumentError('Subscriptions cannot send file uploads.');
+    }
+    return transport.subscribe(
+      GqlRequest(
+        document: document,
+        operationName: operationName,
+        variables: extracted.variables,
+      ),
+    );
+  }
+
   static GqlRawResult _decode(
     Response<dynamic> response, {
     DioException? dioException,
   }) {
-    final body = _asMap(response.data);
+    final body = asJsonMap(response.data);
     if (body == null) {
       throw DioException(
         requestOptions: response.requestOptions,
@@ -176,19 +223,15 @@ abstract final class GqlRuntime {
         message: 'Response is not a GraphQL JSON object.',
       );
     }
-    return GqlRawResult(
-      data: (body['data'] as Map?)?.cast<String, dynamic>(),
-      errors: [
-        for (final e in (body['errors'] as List?) ?? const [])
-          if (e is Map) GraphQLError.fromJson(e.cast<String, dynamic>()),
-      ],
-      extensions: (body['extensions'] as Map?)?.cast<String, dynamic>(),
+    return GqlRawResult.fromJson(
+      body,
       response: response,
       dioException: dioException,
     );
   }
 
-  static Map<String, dynamic>? _asMap(Object? data) {
+  /// Decodes [data] into a JSON object, or returns `null`.
+  static Map<String, dynamic>? asJsonMap(Object? data) {
     if (data is Map) return data.cast<String, dynamic>();
     if (data is String && data.isNotEmpty) {
       try {
@@ -199,5 +242,61 @@ abstract final class GqlRuntime {
       }
     }
     return null;
+  }
+}
+
+/// Makes GraphQL errors (which arrive with HTTP 200) go through Dio's error
+/// pipeline, so `onError` interceptors such as token refresh or retry see
+/// them.
+///
+/// Add it **before** the interceptors that should see the errors:
+///
+/// ```dart
+/// dio.interceptors.addAll([GqlErrorInterceptor(), authInterceptor]);
+/// ```
+///
+/// The rejected `DioException` has a [GraphQLException] as its `error`. If an
+/// interceptor resolves the request (for example after refreshing a token
+/// and retrying), the API method gets the new response. Otherwise the method
+/// still reports the errors as usual: it throws [GraphQLException], or
+/// returns them in a `GqlResponse`.
+class GqlErrorInterceptor extends Interceptor {
+  /// Creates a [GqlErrorInterceptor].
+  ///
+  /// By default any `errors` entry rejects the response. Pass [shouldReject]
+  /// to choose, for example only when `data` is `null` or for some codes.
+  GqlErrorInterceptor({this.shouldReject});
+
+  /// Decides whether a result with errors is rejected.
+  final bool Function(GqlRawResult result)? shouldReject;
+
+  @override
+  void onResponse(
+    Response<dynamic> response,
+    ResponseInterceptorHandler handler,
+  ) {
+    final isGraphQL =
+        response.requestOptions.extra[GqlExtra.operationType] != null;
+    final body = isGraphQL ? GqlRuntime.asJsonMap(response.data) : null;
+    if (body == null) return handler.next(response);
+    final result = GqlRawResult.fromJson(body, response: response);
+    final reject =
+        result.errors.isNotEmpty && (shouldReject?.call(result) ?? true);
+    if (!reject) return handler.next(response);
+    handler.reject(
+      DioException(
+        requestOptions: response.requestOptions,
+        response: response,
+        type: DioExceptionType.badResponse,
+        error: GraphQLException(
+          result.errors,
+          data: result.data,
+          extensions: result.extensions,
+          response: response,
+        ),
+        message: result.errors.join('; '),
+      ),
+      true,
+    );
   }
 }
