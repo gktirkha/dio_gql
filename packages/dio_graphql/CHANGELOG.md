@@ -1,4 +1,4 @@
-## Unreleased
+## 1.2.1
 
 * `contentType:` on `@GraphQLApi`, `@Query` and `@Mutation` picks the
   request's content type, with `GqlContentType.json`, `.multipart` and
@@ -6,12 +6,10 @@
   unset, requests are JSON, or multipart with files, as before.
   `GqlRuntime.execute` takes `contentType:`, and multipart and `text/plain`
   requests carry the preflight headers.
-
-## 1.2.1
-
 * `GqlKeys.fileSuffix` adds a suffix to multipart file part names, after
   `filePrefix` and the index: `file_0_upload` with
   `GqlKeys(filePrefix: 'file_', fileSuffix: '_upload')`.
+* Rewritten README: a quick start and every feature with an example.
 
 ## 1.2.0
 

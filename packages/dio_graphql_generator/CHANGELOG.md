@@ -1,12 +1,10 @@
-## Unreleased
+## 1.2.1
 
 * Passes `contentType:` from `@GraphQLApi` or the operation (which wins) to
   queries and mutations. File uploads with a non-multipart content type fail
   the build.
-
-## 1.2.1
-
 * Passes `GqlKeys.fileSuffix` to each call.
+* Rewritten README: setup, generated code, options and build-time checks.
 * Requires dio_graphql 1.2.1.
 
 ## 1.2.0
