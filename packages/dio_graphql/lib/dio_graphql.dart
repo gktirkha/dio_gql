@@ -13,4 +13,5 @@ export 'src/gql_upload.dart';
 export 'src/graphql_error.dart';
 export 'src/multipart.dart' show ExtractedUploads, extractUploads;
 export 'src/pager.dart';
+export 'src/parse_error_logger.dart';
 export 'src/subscriptions.dart';

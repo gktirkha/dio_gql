@@ -8,6 +8,7 @@ import 'gql_content_type.dart';
 import 'gql_keys.dart';
 import 'gql_method.dart';
 import 'multipart.dart';
+import 'parse_error_logger.dart';
 import 'subscriptions.dart';
 
 /// Keys dio_graphql adds to `RequestOptions.extra`, for interceptors.
@@ -96,6 +97,9 @@ class GqlRawResult {
     String field,
     T Function(Object? json) convert, {
     required bool nullable,
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType = 'query',
   }) {
     if (errors.isNotEmpty) throw _exception(errors);
     final value = data?[field];
@@ -104,7 +108,42 @@ class GqlRawResult {
         GraphQLError(message: 'No data returned for non-nullable "$field".'),
       ]);
     }
-    return convert(value);
+    return _parse(
+      value,
+      convert,
+      field,
+      errorLogger,
+      operationName,
+      operationType,
+    );
+  }
+
+  /// Runs [convert] on [value], telling [errorLogger] if it throws.
+  T _parse<T>(
+    Object? value,
+    T Function(Object? json) convert,
+    String field,
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType,
+  ) {
+    if (errorLogger == null) return convert(value);
+    try {
+      return convert(value);
+    } on Object catch (e, s) {
+      errorLogger.logError(
+        e,
+        s,
+        GqlParseContext(
+          operationType: operationType,
+          operationName: operationName,
+          field: field,
+          json: value,
+          response: response,
+        ),
+      );
+      rethrow;
+    }
   }
 
   /// Throws a [GraphQLException] if there are errors.
@@ -113,10 +152,25 @@ class GqlRawResult {
   }
 
   /// Wraps the result in a [GqlResponse], keeping errors and partial data.
-  GqlResponse<T> toResponse<T>(String field, T Function(Object? json) convert) {
+  GqlResponse<T> toResponse<T>(
+    String field,
+    T Function(Object? json) convert, {
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType = 'query',
+  }) {
     final value = data?[field];
     return GqlResponse<T>(
-      data: value == null ? null : convert(value),
+      data: value == null
+          ? null
+          : _parse(
+              value,
+              convert,
+              field,
+              errorLogger,
+              operationName,
+              operationType,
+            ),
       errors: errors,
       extensions: extensions,
       response: response,

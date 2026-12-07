@@ -8,7 +8,7 @@ part of 'user_api.dart';
 
 // ignore_for_file: no_leading_underscores_for_local_identifiers
 class _UserApi implements UserApi {
-  _UserApi(this._dio, {this.baseUrl}) {
+  _UserApi(this._dio, {this.baseUrl, this.errorLogger}) {
     baseUrl ??= 'https://api.example.com/graphql';
   }
 
@@ -16,6 +16,9 @@ class _UserApi implements UserApi {
 
   /// GraphQL endpoint; `null` uses `dio.options.baseUrl`.
   String? baseUrl;
+
+  /// Told about errors thrown while parsing results; they are still rethrown.
+  ParseErrorLogger? errorLogger;
 
   /// GraphQL document sent by [getUser].
   static const String getUserDocument = r'''query GetUser($id: ID!) {
@@ -180,6 +183,9 @@ fragment UserFields on User {
       'user',
       (json) => User.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'GetUser',
+      operationType: 'query',
     );
   }
 
@@ -199,6 +205,9 @@ fragment UserFields on User {
       (json) =>
           json == null ? null : User.fromJson(json as Map<String, dynamic>),
       nullable: true,
+      errorLogger: errorLogger,
+      operationName: 'FindUser',
+      operationType: 'query',
     );
   }
 
@@ -230,6 +239,9 @@ fragment UserFields on User {
           .map((v0) => User.fromJson(v0 as Map<String, dynamic>))
           .toList(),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'ListUsers',
+      operationType: 'query',
     );
   }
 
@@ -247,6 +259,9 @@ fragment UserFields on User {
     return _result.toResponse(
       'user',
       (json) => User.fromJson(json as Map<String, dynamic>),
+      errorLogger: errorLogger,
+      operationName: 'UserWithErrors',
+      operationType: 'query',
     );
   }
 
@@ -278,6 +293,9 @@ fragment UserFields on User {
       'updateUser',
       (json) => User.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'UpdateUser',
+      operationType: 'mutation',
     );
   }
 
@@ -310,6 +328,9 @@ fragment UserFields on User {
       'deletePost',
       (json) => json as bool,
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'DeletePost',
+      operationType: 'mutation',
     );
   }
 
@@ -332,6 +353,9 @@ fragment UserFields on User {
       'createPost',
       (json) => Post.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'CreatePost',
+      operationType: 'mutation',
     );
   }
 
@@ -350,6 +374,9 @@ fragment UserFields on User {
       'uploadAvatar',
       (json) => User.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'UploadAvatar',
+      operationType: 'mutation',
     );
   }
 
@@ -368,6 +395,9 @@ fragment UserFields on User {
       'me',
       (json) => User.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Me',
+      operationType: 'query',
     );
   }
 
@@ -388,6 +418,9 @@ fragment UserFields on User {
           .map((v0) => User.fromJson(v0 as Map<String, dynamic>))
           .toList(),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Search',
+      operationType: 'query',
     );
   }
 }

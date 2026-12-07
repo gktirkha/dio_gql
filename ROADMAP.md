@@ -96,7 +96,7 @@
 ## Next: from retrofit
 
 - [x] **Call adapters**: wrap a method's result in your own type, such as `Future<Result<User>>` or `Future<Either<Failure, User>>`, through an adapter class (like retrofit's `@UseCallAdapter`), per API or per method
-- [ ] **Parse error logger**: an optional `ParseErrorLogger` passed to the API factory (like retrofit's `errorLogger:`), called with the error, stack trace and request options when `fromJson` throws, before the error is rethrown
+- [x] **Parse error logger**: an optional `ParseErrorLogger` passed to the API factory (like retrofit's `errorLogger:`), called with the error, stack trace and a `GqlParseContext` (operation, field, the JSON that failed, response) when `fromJson` throws, before the error is rethrown
 - [ ] **Parsing on isolates**: an option to run `fromJson` off the main isolate for large responses (like retrofit's `Parser.FlutterCompute`), per API or per method, without making the runtime depend on Flutter
   - Opt-in: without the option, parsing stays as it is now, on the calling isolate. An isolate copies the data there and back, which costs more than it saves for small responses
   - Zero setup when turned on: freezed and json_serializable models (anything with `fromJson` / `toJson`, generic ones included) work as they are. The generator wraps the call it already makes in a closure, `Isolate.run(() => User.fromJson(json))`; unlike Flutter's `compute`, `Isolate.run` takes closures, so no named functions are needed

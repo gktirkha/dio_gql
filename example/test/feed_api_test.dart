@@ -40,6 +40,14 @@ Map<String, dynamic> _article(String id) => {
   },
 };
 
+class _RecordingLogger implements ParseErrorLogger {
+  final contexts = <GqlParseContext>[];
+
+  @override
+  void logError(Object error, StackTrace stackTrace, GqlParseContext context) =>
+      contexts.add(context);
+}
+
 void main() {
   late FakeAdapter adapter;
   late FeedApi api;
@@ -104,6 +112,27 @@ void main() {
       expect(a.followers!.nodes.single.name, 'Ada');
     },
   );
+
+  test('errorLogger sees a model that fails to parse', () async {
+    final logger = _RecordingLogger();
+    final logged = FeedApi(
+      Dio(BaseOptions(baseUrl: 'https://api.example.com/graphql'))
+        ..httpClientAdapter = adapter,
+      errorLogger: logger,
+    );
+    adapter.body = {
+      'data': {
+        'article': {'id': '1'}, // no title, author, …
+      },
+    };
+    await expectLater(logged.article('1'), throwsA(isA<TypeError>()));
+    final context = logger.contexts.single;
+    expect(context.operationName, 'Article');
+    expect(context.operationType, 'query');
+    expect(context.field, 'article');
+    expect(context.json, {'id': '1'});
+    expect(context.options?.extra[GqlExtra.operationName], 'Article');
+  });
 
   test('call adapter returns results instead of throwing', () async {
     adapter.body = {

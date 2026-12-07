@@ -7,6 +7,13 @@
   every method that returns its adapted type with
   `@GraphQLApi(callAdapter:)`. Same API as retrofit's, so adapters port
   over by changing the import.
+* `ParseErrorLogger`: add `ParseErrorLogger? errorLogger` to an API factory
+  to hear about errors thrown while parsing results into models (a
+  `fromJson` meeting a missing field or a wrong type), for logging and crash
+  reports. It gets the error, the stack trace and a `GqlParseContext`: the
+  operation name and type, the root field, the JSON that failed, and the
+  response. The error is still rethrown. GraphQL and network errors are not
+  logged there. `GqlRawResult.unwrap` and `toResponse` take `errorLogger:`.
 
 ## 1.2.2
 

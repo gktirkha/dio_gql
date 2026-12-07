@@ -9,6 +9,9 @@
 * Build errors for an adapter that does not fit the method's return type,
   is not a `CallAdapter`, is abstract, needs constructor arguments, or has a
   type parameter its adapted type does not use.
+* Every generated API takes `errorLogger:` (add `ParseErrorLogger?
+  errorLogger` to your factory to use it) and passes it, with the operation
+  name and type, to each result it parses, subscriptions included.
 
 ## 1.2.2
 

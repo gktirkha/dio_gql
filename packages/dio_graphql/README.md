@@ -112,7 +112,27 @@ The return type decides what you get back:
 | `Future<GqlResponse<User>>` | does not throw: keeps `data`, `errors` and `extensions` |
 | `Future<void>` | throws `GraphQLException`, ignores the data |
 
-Network and HTTP failures stay `DioException`. When a server answers with a
+To log results that fail to parse into your models, such as a `fromJson`
+meeting a missing field, add a `ParseErrorLogger` to the factory:
+
+```dart
+abstract class UserApi {
+  factory UserApi(Dio dio, {String? baseUrl, ParseErrorLogger? errorLogger}) =
+      _UserApi;
+}
+
+class ReportParseErrors implements ParseErrorLogger {
+  @override
+  void logError(Object error, StackTrace stackTrace, GqlParseContext context) =>
+      crashReporter.record(error, stackTrace,
+          reason: '${context.operationName}.${context.field}: ${context.json}');
+}
+
+final api = UserApi(dio, errorLogger: ReportParseErrors());
+```
+
+The error is still thrown; the logger only hears about it. Network and HTTP
+failures stay `DioException`. When a server answers with a
 GraphQL error body and HTTP 400, you still get a `GraphQLException`, with
 the `DioException` attached.
 

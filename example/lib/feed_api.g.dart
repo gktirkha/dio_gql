@@ -8,12 +8,20 @@ part of 'feed_api.dart';
 
 // ignore_for_file: no_leading_underscores_for_local_identifiers
 class _FeedApi implements FeedApi {
-  _FeedApi(this._dio, {this.baseUrl, this.subscriptionTransport});
+  _FeedApi(
+    this._dio, {
+    this.baseUrl,
+    this.errorLogger,
+    this.subscriptionTransport,
+  });
 
   final Dio _dio;
 
   /// GraphQL endpoint; `null` uses `dio.options.baseUrl`.
   String? baseUrl;
+
+  /// Told about errors thrown while parsing results; they are still rethrown.
+  ParseErrorLogger? errorLogger;
 
   /// Delivers subscription results.
   SubscriptionTransport? subscriptionTransport;
@@ -368,6 +376,9 @@ fragment AuthorFields on Author {
       'article',
       (json) => Article.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Article',
+      operationType: 'query',
     );
   }
 
@@ -401,6 +412,9 @@ fragment AuthorFields on Author {
       'article',
       (json) => Article.fromJson(json as Map<String, dynamic>),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'ArticleResult',
+      operationType: 'query',
     );
   }
 
@@ -430,6 +444,9 @@ fragment AuthorFields on Author {
         (v0) => Article.fromJson(v0 as Map<String, dynamic>),
       ),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Articles',
+      operationType: 'query',
     );
   }
 
@@ -456,6 +473,9 @@ fragment AuthorFields on Author {
           .map((v0) => Article.fromJson(v0 as Map<String, dynamic>))
           .toList(),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'ArticlesSince',
+      operationType: 'query',
     );
   }
 
@@ -476,6 +496,9 @@ fragment AuthorFields on Author {
           .map((v0) => SearchResult.fromJson(v0 as Map<String, dynamic>))
           .toList(),
       nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Search',
+      operationType: 'query',
     );
   }
 
@@ -492,6 +515,9 @@ fragment AuthorFields on Author {
         'commentAdded',
         (json) => Comment.fromJson(json as Map<String, dynamic>),
         nullable: false,
+        errorLogger: errorLogger,
+        operationName: 'CommentAdded',
+        operationType: 'subscription',
       ),
     );
   }
@@ -508,6 +534,9 @@ fragment AuthorFields on Author {
       (_result) => _result.toResponse(
         'articlePublished',
         (json) => Article.fromJson(json as Map<String, dynamic>),
+        errorLogger: errorLogger,
+        operationName: 'ArticlePublished',
+        operationType: 'subscription',
       ),
     );
   }

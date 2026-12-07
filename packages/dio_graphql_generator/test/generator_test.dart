@@ -609,6 +609,42 @@ abstract class Api {
     });
   });
 
+  test('passes errorLogger and the operation to each parse', () async {
+    final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl, ParseErrorLogger? errorLogger}) =
+      _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Mutation('tag')
+  Future<GqlResponse<Tag>> tag(String name);
+}
+''');
+    expect(r.errors, isEmpty);
+    final out = r.output!;
+    expect(out, contains('ParseErrorLogger? errorLogger;'));
+    expect(out, contains('this.errorLogger'));
+    expect(
+      out,
+      contains(
+        'errorLogger: errorLogger,\n'
+        "      operationName: 'Tags',\n"
+        "      operationType: 'query',",
+      ),
+    );
+    expect(
+      out,
+      contains(
+        'errorLogger: errorLogger,\n'
+        "      operationName: 'Tag',\n"
+        "      operationType: 'mutation',",
+      ),
+    );
+  });
+
   group('class-level @StaticHeaders and @Extra', () {
     test('apply to every method; the method wins on a key', () async {
       final r = await generate('''

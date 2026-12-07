@@ -15,6 +15,7 @@
 | `HttpResponse<T>` | `GqlResponse<T>` (data, errors, extensions, response) |
 | `DioException` on 4xx/5xx | `GraphQLException` for GraphQL errors; `DioException` for transport errors |
 | `CallAdapter`, `@UseCallAdapter`, `@RestApi(callAdapter:)` | same, with `@GraphQLApi(callAdapter:)`; adapters port over by changing the import |
+| `ParseErrorLogger` with `errorLogger:` on the factory | same, but `logError(error, stackTrace, context)` gets a `GqlParseContext` (operation, field, the JSON that failed, response) instead of `RequestOptions`, so it also works for subscriptions |
 | — | `Stream<T>` with `@Subscription` |
 
 ## What's different

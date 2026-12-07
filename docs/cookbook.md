@@ -241,6 +241,37 @@ abstract class Api {
 Other uses: map errors to your own types, time or log calls, or add a
 timeout around `call()`.
 
+## Logging parse errors
+
+When the server's data does not fit your model, `fromJson` throws, often a
+`TypeError` far from the query that caused it. A `ParseErrorLogger` sees
+each one with its context, then the error is rethrown as before:
+
+```dart
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl, ParseErrorLogger? errorLogger}) =
+      _Api;
+}
+
+class LogParseErrors implements ParseErrorLogger {
+  @override
+  void logError(Object error, StackTrace stackTrace, GqlParseContext context) {
+    log(
+      'Could not parse ${context.operationType} ${context.operationName}, '
+      'field ${context.field}: $error\n${context.json}',
+      stackTrace: stackTrace,
+    );
+  }
+}
+
+final api = Api(dio, errorLogger: LogParseErrors());
+```
+
+`GqlParseContext` has the `operationName`, the `operationType`, the root
+`field`, the `json` that failed, and the `response` and `options` (`null`
+for subscription events). GraphQL errors and network errors are not parse
+errors, so they are not logged here: use a `GqlInterceptor` for those.
+
 ## Retry
 
 Any Dio retry interceptor works. Requests with file uploads can be resent

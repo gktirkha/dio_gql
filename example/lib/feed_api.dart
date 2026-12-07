@@ -12,6 +12,7 @@ abstract class FeedApi {
     Dio dio, {
     String? baseUrl,
     SubscriptionTransport? subscriptionTransport,
+    ParseErrorLogger? errorLogger,
   }) = _FeedApi;
 
   @Query('article')

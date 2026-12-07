@@ -111,6 +111,15 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
                 '/// GraphQL endpoint; `null` uses `dio.options.baseUrl`.',
               ),
           ),
+          Field(
+            (f) => f
+              ..name = 'errorLogger'
+              ..type = refer('ParseErrorLogger?')
+              ..docs.add(
+                '/// Told about errors thrown while parsing results; they '
+                'are still rethrown.',
+              ),
+          ),
           if (hasSubscriptions)
             Field(
               (f) => f
@@ -143,6 +152,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
                 Parameter(
                   (p) => p
                     ..name = 'baseUrl'
+                    ..named = true
+                    ..toThis = true,
+                ),
+                Parameter(
+                  (p) => p
+                    ..name = 'errorLogger'
                     ..named = true
                     ..toThis = true,
                 ),
@@ -611,11 +626,16 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         : _dartString(plan.operationName!);
     String convert() => '(json) => ${types.deserialize(t!, 'json', m)}';
 
+    // Lets errorLogger see parse errors with the operation they belong to.
+    final logged =
+        'errorLogger: errorLogger, operationName: $operationName, '
+        "operationType: '${plan.opType}'";
+
     if (isSubscription) {
       final map = plan.kind == _ResultKind.response
-          ? '_result.toResponse($field, ${convert()})'
+          ? '_result.toResponse($field, ${convert()}, $logged)'
           : '_result.unwrap($field, ${convert()}, '
-                'nullable: ${TypeHelper.isNullable(t!)})';
+                'nullable: ${TypeHelper.isNullable(t!)}, $logged)';
       body
         ..writeln('return GqlRuntime.subscribe(')
         ..writeln('subscriptionTransport,')
@@ -642,10 +662,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         case _ResultKind.unwrap:
           body.writeln(
             'return _result.unwrap($field, ${convert()}, '
-            'nullable: ${TypeHelper.isNullable(t!)});',
+            'nullable: ${TypeHelper.isNullable(t!)}, $logged);',
           );
         case _ResultKind.response:
-          body.writeln('return _result.toResponse($field, ${convert()});');
+          body.writeln(
+            'return _result.toResponse($field, ${convert()}, $logged);',
+          );
       }
     }
 
