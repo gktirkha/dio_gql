@@ -1,4 +1,4 @@
-## Unreleased
+## 1.3.0
 
 * Generated APIs no longer report `unused_element_parameter` when the
   factory leaves out `errorLogger:` or `parseRunner:`.
@@ -25,6 +25,7 @@
   (prefixed ones included) and calls them in place of `fromJson` /
   `toJson`. Models with a `@Deserializer` need no `fromJson`. Build errors
   for two functions for one type and for signatures that do not fit.
+* Requires dio_graphql 1.3.0.
 
 ## 1.2.2
 

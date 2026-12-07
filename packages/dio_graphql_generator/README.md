@@ -14,12 +14,12 @@ the full guide.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.2.2
+  dio_graphql: ^1.3.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.2.2
+  dio_graphql_generator: ^1.3.0
   json_serializable: ^6.15.2
 ```
 

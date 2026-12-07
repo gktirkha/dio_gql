@@ -1,4 +1,4 @@
-## Unreleased
+## 1.3.0
 
 * `@Arg(type:)` needs no `!`: it is added from the Dart type, at each list
   level, so `@Arg(type: 'ID') String id` is `ID!`, `String? id` is `ID`
