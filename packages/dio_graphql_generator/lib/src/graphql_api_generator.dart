@@ -211,8 +211,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final emitter = DartEmitter(useNullSafetySyntax: true);
     // Below Dart 3.10 maps keep `if (x != null)` entries, which the
     // use_null_aware_elements lint reports from Dart 3.8 on.
+    // The factory may leave out `errorLogger:` or `parseRunner:`.
     final ignores = [
       'no_leading_underscores_for_local_identifiers',
+      'unused_element_parameter',
       if (!nullAware) 'use_null_aware_elements',
     ];
     return '// ignore_for_file: ${ignores.join(', ')}\n'

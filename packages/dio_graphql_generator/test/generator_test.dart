@@ -332,7 +332,8 @@ abstract class Api {
       expect(
         out,
         contains(
-          '// ignore_for_file: no_leading_underscores_for_local_identifiers\n',
+          '// ignore_for_file: no_leading_underscores_for_local_identifiers, '
+          'unused_element_parameter\n',
         ),
       );
       expect(out, isNot(contains('use_null_aware_elements')));
@@ -349,7 +350,7 @@ abstract class Api {
         out,
         contains(
           '// ignore_for_file: no_leading_underscores_for_local_identifiers, '
-          'use_null_aware_elements',
+          'unused_element_parameter, use_null_aware_elements',
         ),
       );
     });

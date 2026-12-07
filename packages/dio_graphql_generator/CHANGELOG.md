@@ -1,5 +1,7 @@
 ## Unreleased
 
+* Generated APIs no longer report `unused_element_parameter` when the
+  factory leaves out `errorLogger:` or `parseRunner:`.
 * Adds `!` to `@Arg(type:)` where the Dart type is non-nullable, at each
   list level; a written `!` is kept.
 * Generates call adapters: a method with `@UseCallAdapter` (or matching
