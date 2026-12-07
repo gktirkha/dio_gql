@@ -10,32 +10,32 @@ abstract class UserApi {
   factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
 
   @Query('user')
-  Future<User> getUser(@Arg(type: 'ID!') String id);
+  Future<User> getUser(@Arg(type: 'ID') String id);
 
   @Query('user')
-  Future<User?> findUser(@Arg(type: 'ID!') String id);
+  Future<User?> findUser(@Arg(type: 'ID') String id);
 
   @Query('users')
   Future<List<User>> listUsers({int? first, List<Role>? roles});
 
   @Query('user', name: 'UserWithErrors')
-  Future<GqlResponse<User>> getUserResponse(@Arg(type: 'ID!') String id);
+  Future<GqlResponse<User>> getUserResponse(@Arg(type: 'ID') String id);
 
   @Mutation('updateUser')
   @StaticHeaders({'X-Client': 'example'})
   @Extra({'auth': true})
   Future<User> updateUser(
-    @Arg(type: 'ID!') String id,
+    @Arg(type: 'ID') String id,
     UpdateUserInput input, {
     @Header('X-Trace-Id') String? traceId,
     @CancelRequest() CancelToken? cancelToken,
   });
 
   @Mutation('deleteUser')
-  Future<void> deleteUser(@Arg(type: 'ID!') String id);
+  Future<void> deleteUser(@Arg(type: 'ID') String id);
 
   @Mutation('deletePost')
-  Future<bool> deletePost(@Arg(type: 'ID!') String id);
+  Future<bool> deletePost(@Arg(type: 'ID') String id);
 
   @Mutation('createPost')
   Future<Post> createPost(
@@ -44,7 +44,7 @@ abstract class UserApi {
   });
 
   @Mutation('uploadAvatar')
-  Future<User> uploadAvatar(@Arg(type: 'ID!') String userId, GqlUpload file);
+  Future<User> uploadAvatar(@Arg(type: 'ID') String userId, GqlUpload file);
 
   @Query.document(r'''
     query Me {

@@ -56,6 +56,7 @@ void main() {
   callAdapterTests();
   parseRunnerTests();
   parseFunctionTests();
+  argTypeTests();
   test(
     'generates selection from plain json_serializable-style classes',
     () async {
@@ -1486,5 +1487,33 @@ abstract class Api {
         expect(r.errors.join('\n'), contains(message));
       });
     }
+  });
+}
+
+void argTypeTests() {
+  test('@Arg(type:) gets ! from the Dart type', () async {
+    final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags(
+    @Arg(type: 'ID') String id,
+    @Arg(type: 'ID') String? parent,
+    @Arg(type: '[ID]') List<String> ids,
+    @Arg(type: '[ID]') List<String?>? maybe,
+    @Arg(type: 'ID!') String? kept,
+  );
+}
+''');
+    expect(r.errors, isEmpty);
+    expect(
+      r.output,
+      contains(
+        r'query Tags($id: ID!, $parent: ID, $ids: [ID!]!, $maybe: [ID], '
+        r'$kept: ID!)',
+      ),
+    );
   });
 }

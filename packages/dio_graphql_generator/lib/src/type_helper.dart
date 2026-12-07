@@ -606,6 +606,23 @@ class TypeHelper {
     return isNullable(p.type) ? type : '$type!';
   }
 
+  /// [ref], a GraphQL type from `@Arg(type:)`, with `!` added at each level
+  /// where the Dart type [t] is non-nullable: `ID` on a `String` is `ID!`,
+  /// `[ID]` on a `List<String>` is `[ID!]!`. A `!` already written is kept.
+  static String withNullability(String ref, DartType t) {
+    final trimmed = ref.trim();
+    var nonNull = trimmed.endsWith('!');
+    var core = nonNull
+        ? trimmed.substring(0, trimmed.length - 1).trimRight()
+        : trimmed;
+    final item = iterableElement(t);
+    if (item != null && core.startsWith('[') && core.endsWith(']')) {
+      core = '[${withNullability(core.substring(1, core.length - 1), item)}]';
+    }
+    nonNull = nonNull || !isNullable(t);
+    return nonNull ? '$core!' : core;
+  }
+
   /// GraphQL type for a variable of Dart type [t].
   String graphQLType(DartType t, Element blame) {
     final suffix = isNullable(t) ? '' : '!';

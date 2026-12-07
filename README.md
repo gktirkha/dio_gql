@@ -10,7 +10,7 @@ abstract class UserApi {
   factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
 
   @Query('user')
-  Future<User> getUser(@Arg(type: 'ID!') String id); // query built from User
+  Future<User> getUser(@Arg(type: 'ID') String id); // query built from User
 }
 ```
 

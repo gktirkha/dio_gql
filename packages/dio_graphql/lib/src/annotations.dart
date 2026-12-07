@@ -12,7 +12,7 @@ import 'gql_method.dart';
 ///   factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
 ///
 ///   @Query('user')
-///   Future<User> getUser(@Arg(type: 'ID!') String id);
+///   Future<User> getUser(@Arg(type: 'ID') String id);
 /// }
 /// ```
 ///
@@ -273,7 +273,7 @@ class Subscription extends GraphQLOperation {
 /// without `@Arg`. Use it to rename the variable or set its GraphQL type:
 ///
 /// ```dart
-/// Future<User> getUser(@Arg(type: 'ID!') String id);
+/// Future<User> getUser(@Arg(type: 'ID') String id);
 /// ```
 ///
 /// With [path], the argument goes on a nested field instead of the root
@@ -282,7 +282,7 @@ class Subscription extends GraphQLOperation {
 /// ```dart
 /// @Query('user')
 /// Future<User> getUser(
-///   @Arg(type: 'ID!') String id,
+///   @Arg(type: 'ID') String id,
 ///   @Arg(path: 'posts', name: 'first') int postLimit, // posts(first: $postLimit)
 /// );
 /// ```
@@ -294,8 +294,10 @@ class Arg {
   /// also the variable name; with [path] the variable is the parameter name.
   final String? name;
 
-  /// GraphQL type, such as `ID!` or `[String!]`. Defaults to a type
-  /// inferred from the Dart type.
+  /// GraphQL type, such as `ID` or `[ID]`. Defaults to a type inferred
+  /// from the Dart type. Write it without `!`: it is added where the Dart
+  /// type is non-nullable, so `@Arg(type: 'ID') String id` is `ID!` and
+  /// `String? id` is `ID`. A `!` you write is kept.
   final String? type;
 
   /// Dotted path of the nested field that takes this argument, such as

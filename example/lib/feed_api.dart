@@ -19,7 +19,7 @@ abstract class FeedApi {
 
   @Query('article')
   Future<Article> article(
-    @Arg(type: 'ID!') String id, {
+    @Arg(type: 'ID') String id, {
     bool withComments = false,
     @Arg(path: 'followers', name: 'first') int? followerLimit,
   });
@@ -28,7 +28,7 @@ abstract class FeedApi {
   @Query('article', name: 'ArticleResult')
   @UseCallAdapter(ResultAdapter)
   Future<Result<Article>> articleResult(
-    @Arg(type: 'ID!') String id, {
+    @Arg(type: 'ID') String id, {
     bool withComments = false,
   });
 
@@ -49,20 +49,20 @@ abstract class FeedApi {
 
   /// [GeoPoint] has no `fromJson`; `readGeoPoint` in geo.dart parses it.
   @Query('articleLocation')
-  Future<GeoPoint?> articleLocation(@Arg(type: 'ID!') String id);
+  Future<GeoPoint?> articleLocation(@Arg(type: 'ID') String id);
 
   /// `writeGeoPoint` sends [from] and [to]; `GeoParsers.readRoute` parses the list.
   @Query('route')
   Future<List<GeoPoint>> route(
-    @Arg(type: 'GeoPointInput!') GeoPoint from,
-    @Arg(type: 'GeoPointInput!') GeoPoint to,
+    @Arg(type: 'GeoPointInput') GeoPoint from,
+    @Arg(type: 'GeoPointInput') GeoPoint to,
   );
 
   @Query('search')
   Future<List<SearchResult>> search(String term);
 
   @Subscription('commentAdded')
-  Stream<Comment> commentAdded(@Arg(type: 'ID!') String articleId);
+  Stream<Comment> commentAdded(@Arg(type: 'ID') String articleId);
 
   @Subscription('articlePublished')
   Stream<GqlResponse<Article>> articlePublished({bool withComments = false});

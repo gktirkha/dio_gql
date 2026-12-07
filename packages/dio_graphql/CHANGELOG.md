@@ -1,5 +1,9 @@
 ## Unreleased
 
+* `@Arg(type:)` needs no `!`: it is added from the Dart type, at each list
+  level, so `@Arg(type: 'ID') String id` is `ID!`, `String? id` is `ID`
+  and `@Arg(type: '[ID]') List<String> ids` is `[ID!]!`. A `!` you write
+  is kept, so existing code works as before.
 * Call adapters: `CallAdapter<R, T>` turns a method's call (`R`, such as
   `Future<User>`) into what it returns (`T`, such as
   `Future<Result<User>>`), to wrap results, map errors or time calls in one

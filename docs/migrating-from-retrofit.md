@@ -27,8 +27,9 @@
 - **Errors come with HTTP 200.** Interceptors see them in `onResponse`, not
   `onError`; the [cookbook](cookbook.md#auth-refresh-on-unauthenticated) shows
   token refresh and how to route them to `onError` yourself.
-- **ID arguments** need `@Arg(type: 'ID!')`, because a Dart `String` maps to
-  `String!`.
+- **ID arguments** need `@Arg(type: 'ID')`, because a Dart `String` maps to
+  `String`. The `!` comes from the Dart type: `String id` is `ID!`,
+  `String? id` is `ID`.
 
 ## Example
 
@@ -39,5 +40,5 @@ Future<User> getUser(@Path('id') String id);
 
 // dio_graphql
 @Query('user')
-Future<User> getUser(@Arg(type: 'ID!') String id);
+Future<User> getUser(@Arg(type: 'ID') String id);
 ```

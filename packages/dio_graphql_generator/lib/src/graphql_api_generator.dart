@@ -361,7 +361,17 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             element: p,
           );
         }
-        variables.add(_Variable(varName, argName, path, p, explicitType));
+        variables.add(
+          _Variable(
+            varName,
+            argName,
+            path,
+            p,
+            explicitType == null
+                ? null
+                : TypeHelper.withNullability(explicitType, p.type),
+          ),
+        );
       }
     }
 

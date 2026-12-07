@@ -27,7 +27,7 @@ abstract class UserApi {
   factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
 
   @Query('user')                                     // result / problems
-  Future<User> user(@Arg(type: 'ID!') String id);
+  Future<User> user(@Arg(type: 'ID') String id);
 
   @Mutation('upload', keys: GqlKeys(variables: 'input'))
   Future<FileInfo> upload(GqlUpload file);           // only this one differs
@@ -221,7 +221,7 @@ abstract class Api {
   factory Api(Dio dio, {String? baseUrl}) = _Api;
 
   @Query('user')
-  Future<Result<User>> user(@Arg(type: 'ID!') String id);
+  Future<Result<User>> user(@Arg(type: 'ID') String id);
 
   @Query('me')
   Future<User> me(); // not a Result: generated as usual
@@ -358,7 +358,7 @@ class (`_Api.getUserDocument`), handy for debugging.
 ```dart
 @Mutation('uploadAvatar')
 Future<User> uploadAvatar(
-  @Arg(type: 'ID!') String userId,
+  @Arg(type: 'ID') String userId,
   GqlUpload file, {
   @SendProgress() ProgressCallback? onProgress,
 });
@@ -496,7 +496,7 @@ abstract class User with _$User {
 
 @Query('user')
 Future<User> user(
-  @Arg(type: 'ID!') String id, {
+  @Arg(type: 'ID') String id, {
   bool withPosts = false,
   @Arg(path: 'posts', name: 'first') int? postLimit, // posts(first: $postLimit)
 });

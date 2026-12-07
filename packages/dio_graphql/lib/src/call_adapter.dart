@@ -24,7 +24,7 @@
 /// ```dart
 /// @Query('user')
 /// @UseCallAdapter(ResultAdapter)
-/// Future<Result<User>> user(@Arg(type: 'ID!') String id);
+/// Future<Result<User>> user(@Arg(type: 'ID') String id);
 /// ```
 ///
 /// The generator matches the method's return type against [T] to find the

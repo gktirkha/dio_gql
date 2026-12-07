@@ -60,13 +60,13 @@ abstract class UserApi {
   factory UserApi(Dio dio, {String? baseUrl}) = _UserApi;
 
   @Query('user')
-  Future<User> getUser(@Arg(type: 'ID!') String id);
+  Future<User> getUser(@Arg(type: 'ID') String id);
 
   @Query('users')
   Future<List<User>> users({int? first});
 
   @Mutation('renameUser')
-  Future<User> renameUser(@Arg(type: 'ID!') String id, String name);
+  Future<User> renameUser(@Arg(type: 'ID') String id, String name);
 }
 ```
 
@@ -153,7 +153,7 @@ Method parameters become variables, with inferred GraphQL types:
 ```dart
 @Query('posts')
 Future<List<Post>> posts(
-  @Arg(type: 'ID!') String authorId, {    // set the GraphQL type yourself
+  @Arg(type: 'ID') String authorId, {    // ID!: the ! comes from the Dart type
   @Arg(name: 'first') int? limit,         // posts(first: $first)
   @Arg(path: 'comments', name: 'first') int? commentLimit, // comments(first: $commentLimit)
   @EpochConverter() DateTime? since,      // a JsonConverter converts the value
@@ -196,7 +196,7 @@ abstract class User with _$User {
 ```dart
 @Mutation('uploadAvatar')
 Future<User> uploadAvatar(
-  @Arg(type: 'ID!') String userId,
+  @Arg(type: 'ID') String userId,
   GqlUpload file, {
   @SendProgress() ProgressCallback? onProgress,
 });
@@ -230,7 +230,7 @@ class ResultAdapter<T> extends CallAdapter<Future<T>, Future<Result<T>>> {
 
 @Query('user')
 @UseCallAdapter(ResultAdapter)
-Future<Result<User>> user(@Arg(type: 'ID!') String id); // query built from User
+Future<Result<User>> user(@Arg(type: 'ID') String id); // query built from User
 ```
 
 `@GraphQLApi(callAdapter: ResultAdapter)` adapts every method that returns
@@ -297,7 +297,7 @@ abstract class ChatApi {
   }) = _ChatApi;
 
   @Subscription('messageAdded')
-  Stream<Message> messageAdded(@Arg(type: 'ID!') String roomId);
+  Stream<Message> messageAdded(@Arg(type: 'ID') String roomId);
 }
 
 final api = ChatApi(

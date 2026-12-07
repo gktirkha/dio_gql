@@ -1,5 +1,7 @@
 ## Unreleased
 
+* Adds `!` to `@Arg(type:)` where the Dart type is non-nullable, at each
+  list level; a written `!` is kept.
 * Generates call adapters: a method with `@UseCallAdapter` (or matching
   `@GraphQLApi(callAdapter:)`) gets a private `_<name>Call` method that
   makes the request for the adapter's call type, and returns
