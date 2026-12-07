@@ -98,6 +98,49 @@
 - [ ] **Call adapters**: wrap a method's result in your own type, such as `Future<Result<User>>` or `Future<Either<Failure, User>>`, through an adapter class (like retrofit's `@UseCallAdapter`), per API or per method
 - [ ] **Parse error logger**: an optional `ParseErrorLogger` passed to the API factory (like retrofit's `errorLogger:`), called with the error, stack trace and request options when `fromJson` throws, before the error is rethrown
 - [ ] **Parsing on isolates**: an option to run `fromJson` off the main isolate for large responses (like retrofit's `Parser.FlutterCompute`), per API or per method, without making the runtime depend on Flutter
+  - Opt-in: without the option, parsing stays as it is now, on the calling isolate. An isolate copies the data there and back, which costs more than it saves for small responses
+  - Zero setup when turned on: freezed and json_serializable models (anything with `fromJson` / `toJson`, generic ones included) work as they are. The generator wraps the call it already makes in a closure, `Isolate.run(() => User.fromJson(json))`; unlike Flutter's `compute`, `Isolate.run` takes closures, so no named functions are needed
+  - The closure is built in a generated static helper with only `json` in scope, so it never captures the API instance (its `Dio` cannot be sent to another isolate)
+  - Any runner: one function type, `typedef GqlParseRunner = Future<R> Function<R>(FutureOr<R> Function() parse)`, passed to the API factory (not the annotation, so it can hold state)
+    - `<R>`: generic per call, so one runner handles every result type (`User`, `List<User>`, `Page<User>`)
+    - `parse`: a closure the generator builds around a static helper, such as `() => _parseUsers(json)`; the runner never sees JSON or model types
+    - GraphQL errors are still checked in place, before parsing; only `fromJson` goes to the runner
+    - `Isolate.run` fits as it is (its extra `debugName` is optional); everything else is a one-line adapter
+    - Considered and left out: also passing the `GqlOperation`, so one runner could decide or log by operation. `Isolate.run` would then no longer fit, and the per-operation flag below covers choosing by operation
+  - Nothing is hard-wired:
+    ```dart
+    UserApi(dio, parseRunner: Isolate.run);                                  // as it is
+    UserApi(dio, parseRunner: <R>(parse) => compute((_) => parse(), null)); // Flutter
+    UserApi(dio, parseRunner: <R>(parse) => workerManager.execute(parse));  // a pool
+    UserApi(dio, parseRunner: <R>(parse) async =>                           // your rule
+        kIsWeb ? await parse() : await Isolate.run(parse));
+    ```
+  - Which operations use it, like `contentType`: a default on `@GraphQLApi(parseOnRunner: true)`, overridden per operation on `@Query`, `@Mutation` and `@Subscription` (each event), in all three forms (`('field')`, `.document`, `.file`). The operation wins, so small calls stay in place while big ones go to the runner:
+    ```dart
+    @Query('users', parseOnRunner: true)
+    Future<List<User>> users({int? first});
+
+    @Query('me', parseOnRunner: false)
+    Future<User> me();
+    ```
+  - The flag says an operation may go to the runner; the factory's `parseRunner` says how. No runner passed: parsing stays in place, without an error
+- [ ] **Your own parse functions, by annotation**: unlike retrofit, whose `FlutterCompute` requires fixed names (`deserializeUser`, `serializeUserList`), any top-level or static function can be used, under any name, by annotating it:
+  ```dart
+  @Deserializer(User)
+  User readUser(Map<String, dynamic> json) => User.fromJson(json);
+
+  @ListDeserializer(User)
+  List<User> readUsers(List<Map<String, dynamic>> json) => json.map(User.fromJson).toList();
+
+  @Serializer(User)
+  Map<String, dynamic> writeUser(User user) => user.toJson();
+
+  @ListSerializer(User)
+  List<Map<String, dynamic>> writeUsers(List<User> users) => [for (final u in users) u.toJson()];
+  ```
+  - The generator finds them by annotation and uses them for that type's results (deserializers) and variables (serializers), on the isolate or in place
+  - Optional, only an override: without them, it uses `fromJson` / `toJson` (and maps the single-item function over a list). Use them for models without `fromJson` (`fromMap`, dart_mappable, hand-written), for different parsing off the main isolate, or for a faster list function
+  - Build errors for two functions annotated for the same type, and for a signature that does not match the type
 
 ## Deferred
 
