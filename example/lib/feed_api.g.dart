@@ -6,7 +6,7 @@ part of 'feed_api.dart';
 // GraphQLApiGenerator
 // **************************************************************************
 
-// ignore_for_file: no_leading_underscores_for_local_identifiers
+// ignore_for_file: no_leading_underscores_for_local_identifiers, unused_element_parameter
 class _FeedApi implements FeedApi {
   _FeedApi(
     this._dio, {

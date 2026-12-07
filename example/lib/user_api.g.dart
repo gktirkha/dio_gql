@@ -6,7 +6,7 @@ part of 'user_api.dart';
 // GraphQLApiGenerator
 // **************************************************************************
 
-// ignore_for_file: no_leading_underscores_for_local_identifiers
+// ignore_for_file: no_leading_underscores_for_local_identifiers, unused_element_parameter
 class _UserApi implements UserApi {
   _UserApi(this._dio, {this.baseUrl, this.errorLogger, this.parseRunner}) {
     baseUrl ??= 'https://api.example.com/graphql';
