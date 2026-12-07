@@ -1,3 +1,15 @@
+## Unreleased
+
+* Generates call adapters: a method with `@UseCallAdapter` (or matching
+  `@GraphQLApi(callAdapter:)`) gets a private `_<name>Call` method that
+  makes the request for the adapter's call type, and returns
+  `Adapter<...>().adapt(() => _<name>Call(...))`. The adapter's type
+  arguments come from matching the method's return type against its adapted
+  type, so adapters with several type parameters work too.
+* Build errors for an adapter that does not fit the method's return type,
+  is not a `CallAdapter`, is abstract, needs constructor arguments, or has a
+  type parameter its adapted type does not use.
+
 ## 1.2.2
 
 * Reads `@StaticHeaders` and `@Extra` on the `@GraphQLApi` class and merges

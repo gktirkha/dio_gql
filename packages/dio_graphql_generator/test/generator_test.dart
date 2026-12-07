@@ -53,6 +53,7 @@ Future<({String? output, List<String> errors})> generate(
 }
 
 void main() {
+  callAdapterTests();
   test(
     'generates selection from plain json_serializable-style classes',
     () async {
@@ -1030,5 +1031,163 @@ abstract class Api {
 }
 ''', 'no field `nope` in the selection'),
     );
+  });
+}
+
+void callAdapterTests() {
+  const adapters = '''
+sealed class Result<T> {}
+class Ok<T> extends Result<T> { Ok(this.value); final T value; }
+class Err<T> extends Result<T> { Err(this.error); final Object error; }
+
+class ResultAdapter<T> extends CallAdapter<Future<T>, Future<Result<T>>> {
+  @override
+  Future<Result<T>> adapt(Future<T> Function() call) async {
+    try {
+      return Ok(await call());
+    } on Object catch (e) {
+      return Err(e);
+    }
+  }
+}
+
+class Pair<A, B> {}
+class PairAdapter<A, B> extends CallAdapter<Future<A>, Future<Pair<A, B>>> {
+  @override
+  Future<Pair<A, B>> adapt(Future<A> Function() call) => throw 0;
+}
+
+class StreamAdapter<T> extends CallAdapter<Stream<T>, Stream<Result<T>>> {
+  @override
+  Stream<Result<T>> adapt(Stream<T> Function() call) => throw 0;
+}
+''';
+
+  group('call adapters', () {
+    test('a method adapter wraps a private call method', () async {
+      final r = await generate('''
+$adapters
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  @UseCallAdapter(ResultAdapter)
+  Future<Result<List<Tag>>> tags({int? first});
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('Future<Result<List<Tag>>> tags({int? first})'));
+      expect(
+        out,
+        contains(
+          'return ResultAdapter<List<Tag>>().adapt(() => _tagsCall(first: first));',
+        ),
+      );
+      expect(out, contains('Future<List<Tag>> _tagsCall({int? first}) async'));
+      // The document is still built from the unwrapped type.
+      expect(out, contains('tags(first: \$first)'));
+    });
+
+    test('the API adapter applies where the return type fits', () async {
+      final r = await generate('''
+$adapters
+@GraphQLApi(callAdapter: ResultAdapter)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tag')
+  Future<Result<Tag?>> tag(@Arg(type: 'ID!') String id);
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('pairs')
+  @UseCallAdapter(PairAdapter)
+  Future<Pair<List<Tag>, int>> pairs();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('ResultAdapter<Tag?>().adapt(() => _tagCall(id))'));
+      expect(out, contains('Future<Tag?> _tagCall(String id) async'));
+      expect(out, contains('Future<List<Tag>> tags() async'));
+      expect(out, isNot(contains('_tagsCall')));
+      expect(out, contains('PairAdapter<List<Tag>, int>().adapt('));
+    });
+
+    test('subscriptions adapt a Stream', () async {
+      final r = await generate('''
+$adapters
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {SubscriptionTransport? subscriptionTransport}) = _Api;
+
+  @Subscription('tagAdded')
+  @UseCallAdapter(StreamAdapter)
+  Stream<Result<Tag>> tagAdded();
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, contains('Stream<Tag> _tagAddedCall()'));
+      expect(
+        r.output,
+        contains('StreamAdapter<Tag>().adapt(() => _tagAddedCall())'),
+      );
+    });
+
+    test('a method adapter that does not fit is a build error', () async {
+      final r = await generate('''
+$adapters
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  @UseCallAdapter(ResultAdapter)
+  Future<List<Tag>> tags();
+}
+''');
+      expect(
+        r.errors.join(),
+        contains("does not match ResultAdapter's adapted type"),
+      );
+    });
+
+    test('an adapter that is not a CallAdapter is a build error', () async {
+      final r = await generate('''
+class NotAdapter<T> {}
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  @UseCallAdapter(NotAdapter)
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors.join(), contains('NotAdapter is not a CallAdapter'));
+    });
+
+    test('an adapter needing constructor arguments is a build error', () async {
+      final r = await generate('''
+class Needy<T> extends CallAdapter<Future<T>, Future<T>> {
+  Needy(this.x);
+  final int x;
+  @override
+  Future<T> adapt(Future<T> Function() call) => call();
+}
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  @UseCallAdapter(Needy)
+  Future<List<Tag>> tags();
+}
+''');
+      expect(r.errors.join(), contains('without required parameters'));
+    });
   });
 }

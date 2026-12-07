@@ -1,3 +1,13 @@
+## Unreleased
+
+* Call adapters: `CallAdapter<R, T>` turns a method's call (`R`, such as
+  `Future<User>`) into what it returns (`T`, such as
+  `Future<Result<User>>`), to wrap results, map errors or time calls in one
+  place. Set one per method with `@UseCallAdapter(ResultAdapter)` or for
+  every method that returns its adapted type with
+  `@GraphQLApi(callAdapter:)`. Same API as retrofit's, so adapters port
+  over by changing the import.
+
 ## 1.2.2
 
 * `@StaticHeaders` and `@Extra` also work on the `@GraphQLApi` class: their

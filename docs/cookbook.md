@@ -193,6 +193,54 @@ method still reports the errors as usual: it throws `GraphQLException`
 (with the `DioException` in `dioException`), or returns them in a
 `GqlResponse`.
 
+## Results instead of exceptions: call adapters
+
+A `CallAdapter<R, T>` wraps each call of a method. `R` is what the method
+would return without it, `T` what it returns:
+
+```dart
+sealed class Result<T> {}
+class Ok<T> extends Result<T> { Ok(this.value); final T value; }
+class Failure<T> extends Result<T> { Failure(this.error); final Object error; }
+
+class ResultAdapter<T> extends CallAdapter<Future<T>, Future<Result<T>>> {
+  @override
+  Future<Result<T>> adapt(Future<T> Function() call) async {
+    try {
+      return Ok(await call());
+    } on GraphQLException catch (e) {
+      return Failure(e);
+    } on DioException catch (e) {
+      return Failure(e);
+    }
+  }
+}
+
+@GraphQLApi(callAdapter: ResultAdapter) // every Future<Result<...>> method
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('user')
+  Future<Result<User>> user(@Arg(type: 'ID!') String id);
+
+  @Query('me')
+  Future<User> me(); // not a Result: generated as usual
+}
+```
+
+- The generator finds the type arguments by matching the return type with
+  the adapted type (`Future<Result<User>>` gives `T = User`) and builds the
+  query from `User`. Adapters can have several type parameters, such as
+  `Future<Either<L, R>>`.
+- `@UseCallAdapter(OtherAdapter)` on a method wins over the API's.
+- Adapters also wrap `Future<GqlResponse<T>>`, `Future<void>` and, for
+  subscriptions, `Stream<T>`.
+- The adapter is created for each call, so it needs an unnamed constructor
+  without required parameters. Mismatches are build errors.
+
+Other uses: map errors to your own types, time or log calls, or add a
+timeout around `call()`.
+
 ## Retry
 
 Any Dio retry interceptor works. Requests with file uploads can be resent

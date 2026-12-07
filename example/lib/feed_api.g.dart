@@ -73,6 +73,62 @@ fragment AuthorFields on Author {
   name
 }''';
 
+  /// GraphQL document sent by [articleResult].
+  static const String articleResultDocument =
+      r'''query ArticleResult($id: ID!, $withComments: Boolean!) {
+  article(id: $id) {
+    id
+    title
+    author {
+      ...AuthorFields
+    }
+    thumbnail: cover(size: SMALL)
+    comments @include(if: $withComments) {
+      id
+      body
+      author {
+        ...AuthorFields
+      }
+      replies {
+        id
+        body
+        author {
+          ...AuthorFields
+        }
+      }
+    }
+    media {
+      runtimeType: __typename
+      ... on Photo {
+        url
+        width
+      }
+      ... on Video {
+        url
+        duration_ms
+      }
+    }
+    publishedAt
+    followers {
+      edges {
+        cursor
+        node {
+          ...AuthorFields
+        }
+      }
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+    }
+  }
+}
+
+fragment AuthorFields on Author {
+  id
+  name
+}''';
+
   /// GraphQL document sent by [articles].
   static const String articlesDocument =
       r'''query Articles($first: Int, $after: String, $withComments: Boolean!) {
@@ -305,6 +361,39 @@ fragment AuthorFields on Author {
       baseUrl: baseUrl,
       document: articleDocument,
       operationName: 'Article',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'article',
+      (json) => Article.fromJson(json as Map<String, dynamic>),
+      nullable: false,
+    );
+  }
+
+  @override
+  Future<Result<Article>> articleResult(
+    String id, {
+    bool withComments = false,
+  }) {
+    return ResultAdapter<Article>().adapt(
+      () => _articleResultCall(id, withComments: withComments),
+    );
+  }
+
+  Future<Article> _articleResultCall(
+    String id, {
+    bool withComments = false,
+  }) async {
+    final _variables = <String, dynamic>{
+      'id': id,
+      'withComments': withComments,
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: articleResultDocument,
+      operationName: 'ArticleResult',
       operationType: 'query',
       variables: _variables,
     );

@@ -27,6 +27,7 @@ class GraphQLApi {
     this.keys,
     this.queryMethod,
     this.contentType,
+    this.callAdapter,
   });
 
   /// The GraphQL endpoint.
@@ -57,6 +58,12 @@ class GraphQLApi {
   /// [GqlContentType.multipart]; an operation's own `contentType` wins.
   /// When unset, requests are JSON, or multipart when they carry files.
   final String? contentType;
+
+  /// A `CallAdapter` subclass, such as `ResultAdapter`, for every method
+  /// whose return type is the adapter's adapted type, such as
+  /// `Future<Result<User>>`. Other methods are generated as usual. A
+  /// method's own `@UseCallAdapter` wins.
+  final Type? callAdapter;
 }
 
 /// Base class for [Query] and [Mutation].

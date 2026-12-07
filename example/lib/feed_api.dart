@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_graphql/dio_graphql.dart';
 
 import 'feed_models.dart';
+import 'result.dart';
 
 part 'feed_api.g.dart';
 
@@ -18,6 +19,14 @@ abstract class FeedApi {
     @Arg(type: 'ID!') String id, {
     bool withComments = false,
     @Arg(path: 'followers', name: 'first') int? followerLimit,
+  });
+
+  /// Like [article], but returns a [Failure] instead of throwing.
+  @Query('article', name: 'ArticleResult')
+  @UseCallAdapter(ResultAdapter)
+  Future<Result<Article>> articleResult(
+    @Arg(type: 'ID!') String id, {
+    bool withComments = false,
   });
 
   @Query('articles')

@@ -191,6 +191,32 @@ input class. Requests with files follow the
 and carry Apollo's CSRF header (`Apollo-Require-Preflight`), or your
 server's.
 
+## Call adapters
+
+Return your own type, such as `Result<User>` instead of throwing, with a
+`CallAdapter`. It gets the call and returns what the method returns:
+
+```dart
+class ResultAdapter<T> extends CallAdapter<Future<T>, Future<Result<T>>> {
+  @override
+  Future<Result<T>> adapt(Future<T> Function() call) async {
+    try {
+      return Ok(await call());
+    } on GraphQLException catch (e) {
+      return Failure(e);
+    }
+  }
+}
+
+@Query('user')
+@UseCallAdapter(ResultAdapter)
+Future<Result<User>> user(@Arg(type: 'ID!') String id); // query built from User
+```
+
+`@GraphQLApi(callAdapter: ResultAdapter)` adapts every method that returns
+`Future<Result<...>>` and leaves the others as they are. Subscriptions take
+adapters from `Stream<T>`. It is the same API as retrofit's.
+
 ## Subscriptions
 
 ```dart

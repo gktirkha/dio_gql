@@ -95,6 +95,8 @@ failing at runtime:
 - subscriptions that do not return a `Stream`, or that send uploads,
   headers or cancel tokens
 - GET queries or non-multipart content types with file uploads
+- call adapters that do not fit the method's return type, are not a
+  `CallAdapter`, or need constructor arguments
 - generic models whose `fromJson` / `toJson` converters do not match their
   type arguments
 - hand-written documents with syntax errors, the wrong operation type,

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_graphql/dio_graphql.dart';
 import 'package:dio_graphql_example/feed_api.dart';
 import 'package:dio_graphql_example/feed_models.dart';
+import 'package:dio_graphql_example/result.dart';
 import 'package:test/test.dart';
 
 import 'fake_adapter.dart';
@@ -103,6 +104,28 @@ void main() {
       expect(a.followers!.nodes.single.name, 'Ada');
     },
   );
+
+  test('call adapter returns results instead of throwing', () async {
+    adapter.body = {
+      'data': {'article': _article('1')},
+    };
+    final ok = await api.articleResult('1');
+    expect(ok, isA<Ok<Article>>());
+    expect((ok as Ok<Article>).value.title, 'Title 1');
+
+    adapter.body = {
+      'data': {'article': null},
+      'errors': [
+        {
+          'message': 'No article 2',
+          'extensions': {'code': 'NOT_FOUND'},
+        },
+      ],
+    };
+    final failed = await api.articleResult('2');
+    expect(failed, isA<Failure<Article>>());
+    expect((failed as Failure<Article>).codes, ['NOT_FOUND']);
+  });
 
   test('freezed union keyed by __typename', () async {
     adapter.body = {

@@ -7,6 +7,7 @@ import 'package:code_builder/code_builder.dart';
 import 'package:dio_graphql/dio_graphql.dart' show GraphQLApi;
 import 'package:source_gen/source_gen.dart';
 
+import 'call_adapters.dart';
 import 'checkers.dart';
 import 'document.dart';
 import 'document_parser.dart';
@@ -71,6 +72,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final apiKeys = annotation.peek('keys')?.objectValue;
     final apiGet = _isGet(annotation.peek('queryMethod'));
     final apiContentType = annotation.peek('contentType')?.stringValue;
+    final apiAdapter = annotation.peek('callAdapter')?.typeValue;
 
     final plans = <(MethodElement, _Plan)>[
       for (final m in element.methods)
@@ -83,6 +85,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               buildStep,
               apiGet: apiGet,
               apiContentType: apiContentType,
+              apiAdapter: apiAdapter,
             ),
           ),
     ];
@@ -158,7 +161,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         )
         ..methods.addAll([
           for (final (m, plan) in plans)
-            _emitMethod(
+            ..._emitMethods(
               element,
               m,
               plan,
@@ -190,6 +193,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     BuildStep buildStep, {
     required bool apiGet,
     required String? apiContentType,
+    required DartType? apiAdapter,
   }) async {
     final opObject = operationChecker.firstAnnotationOf(m);
     if (opObject == null) {
@@ -207,18 +211,24 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     };
     final isSubscription = opType == 'subscription';
 
-    // Return type.
-    final returnType = m.returnType;
+    // Return type: the method's, or with a call adapter, the call's.
+    final adapter = resolveCallAdapter(m, apiAdapter);
+    final returnType = adapter?.call ?? m.returnType;
     final wrapperOk =
         returnType is InterfaceType &&
         (isSubscription
             ? returnType.isDartAsyncStream
             : returnType.isDartAsyncFuture);
     if (!wrapperOk) {
+      final what = adapter == null
+          ? ''
+          : ' (the call ${adapter.type.element.name} adapts, '
+                '${returnType.getDisplayString()})';
       throw InvalidGenerationSource(
         isSubscription
-            ? '@Subscription methods must return a Stream.'
-            : 'Return type must be a Future. Use @Subscription for Streams.',
+            ? '@Subscription methods must return a Stream$what.'
+            : 'Return type must be a Future$what. Use @Subscription for '
+                  'Streams.',
         element: m,
       );
     }
@@ -376,6 +386,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       cancelToken: cancelToken,
       onSend: onSend,
       onReceive: onReceive,
+      adapter: adapter,
     );
 
     if (customDocument != null || file != null) {
@@ -559,7 +570,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       ? '$key: ?$name,'
       : 'if ($name != null) $key: $value,';
 
-  Method _emitMethod(
+  /// The method, or with a call adapter, the method that adapts the call and
+  /// the private method that makes it.
+  List<Method> _emitMethods(
     ClassElement api,
     MethodElement m,
     _Plan plan,
@@ -647,20 +660,47 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             : Code(p.defaultValueCode!),
     );
 
-    return Method(
+    final required = m.formalParameters
+        .where((p) => p.isRequiredPositional)
+        .map(param);
+    final optional = m.formalParameters
+        .where((p) => !p.isRequiredPositional)
+        .map(param);
+    final adapter = plan.adapter;
+    final callName = adapter == null ? m.name! : '_${m.name}Call';
+    final call = Method(
       (b) => b
-        ..annotations.add(refer('override'))
-        ..name = m.name
-        ..returns = refer(_typeCode(m.returnType))
+        ..annotations.addAll([if (adapter == null) refer('override')])
+        ..name = callName
+        ..returns = refer(
+          _typeCode(adapter == null ? m.returnType : adapter.call),
+        )
         ..modifier = isSubscription ? null : MethodModifier.async
-        ..requiredParameters.addAll(
-          m.formalParameters.where((p) => p.isRequiredPositional).map(param),
-        )
-        ..optionalParameters.addAll(
-          m.formalParameters.where((p) => !p.isRequiredPositional).map(param),
-        )
+        ..requiredParameters.addAll(required)
+        ..optionalParameters.addAll(optional)
         ..body = Code(body.toString()),
     );
+    if (adapter == null) return [call];
+
+    final args = [
+      for (final p in m.formalParameters)
+        p.isNamed ? '${p.name}: ${p.name}' : p.name!,
+    ].join(', ');
+    return [
+      Method(
+        (b) => b
+          ..annotations.add(refer('override'))
+          ..name = m.name
+          ..returns = refer(_typeCode(m.returnType))
+          ..requiredParameters.addAll(required)
+          ..optionalParameters.addAll(optional)
+          ..body = Code(
+            'return ${_typeCode(adapter.type)}()'
+            '.adapt(() => $callName($args));',
+          ),
+      ),
+      call,
+    ];
   }
 
   void _writeHttpCall(
@@ -887,6 +927,7 @@ class _Plan {
     required this.cancelToken,
     required this.onSend,
     required this.onReceive,
+    required this.adapter,
   });
 
   final String opType;
@@ -903,4 +944,7 @@ class _Plan {
   final String? cancelToken;
   final String? onSend;
   final String? onReceive;
+
+  /// The call adapter, if the method has one.
+  final ResolvedCallAdapter? adapter;
 }

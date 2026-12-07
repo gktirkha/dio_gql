@@ -182,3 +182,15 @@ const freezedDefaultChecker = TypeChecker.typeNamedLiterally(
   'Default',
   inPackage: 'freezed_annotation',
 );
+
+/// `CallAdapter`.
+const callAdapterChecker = TypeChecker.typeNamedLiterally(
+  'CallAdapter',
+  inPackage: _dg,
+);
+
+/// `@UseCallAdapter`.
+const useCallAdapterChecker = TypeChecker.typeNamedLiterally(
+  'UseCallAdapter',
+  inPackage: _dg,
+);
