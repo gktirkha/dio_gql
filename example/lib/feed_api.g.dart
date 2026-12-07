@@ -12,6 +12,7 @@ class _FeedApi implements FeedApi {
     this._dio, {
     this.baseUrl,
     this.errorLogger,
+    this.parseRunner,
     this.subscriptionTransport,
   });
 
@@ -22,6 +23,9 @@ class _FeedApi implements FeedApi {
 
   /// Told about errors thrown while parsing results; they are still rethrown.
   ParseErrorLogger? errorLogger;
+
+  /// Parses results of operations with `parseOnRunner: true`, such as `Isolate.run`.
+  GqlParseRunner? parseRunner;
 
   /// Delivers subscription results.
   SubscriptionTransport? subscriptionTransport;
@@ -258,6 +262,24 @@ fragment AuthorFields on Author {
   name
 }''';
 
+  /// GraphQL document sent by [articleLocation].
+  static const String articleLocationDocument =
+      r'''query ArticleLocation($id: ID!) {
+  articleLocation(id: $id) {
+    lat
+    lng
+  }
+}''';
+
+  /// GraphQL document sent by [route].
+  static const String routeDocument =
+      r'''query Route($from: GeoPointInput!, $to: GeoPointInput!) {
+  route(from: $from, to: $to) {
+    lat
+    lng
+  }
+}''';
+
   /// GraphQL document sent by [search].
   static const String searchDocument = r'''query Search($term: String!) {
   search(term: $term) {
@@ -437,18 +459,22 @@ fragment AuthorFields on Author {
       operationType: 'query',
       variables: _variables,
     );
-    return _result.unwrap(
+    return _result.unwrapAsync(
       'articles',
-      (json) => Connection<Article>.fromJson(
-        json as Map<String, dynamic>,
-        (v0) => Article.fromJson(v0 as Map<String, dynamic>),
-      ),
+      _parseArticles,
       nullable: false,
+      parseRunner: parseRunner,
       errorLogger: errorLogger,
       operationName: 'Articles',
       operationType: 'query',
     );
   }
+
+  static Connection<Article> _parseArticles(Object? json) =>
+      Connection<Article>.fromJson(
+        json as Map<String, dynamic>,
+        (v0) => Article.fromJson(v0 as Map<String, dynamic>),
+      );
 
   @override
   Future<List<Article>> articlesSince(
@@ -475,6 +501,53 @@ fragment AuthorFields on Author {
       nullable: false,
       errorLogger: errorLogger,
       operationName: 'ArticlesSince',
+      operationType: 'query',
+    );
+  }
+
+  @override
+  Future<GeoPoint?> articleLocation(String id) async {
+    final _variables = <String, dynamic>{'id': id};
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: articleLocationDocument,
+      operationName: 'ArticleLocation',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'articleLocation',
+      (json) =>
+          json == null ? null : readGeoPoint(json as Map<String, dynamic>),
+      nullable: true,
+      errorLogger: errorLogger,
+      operationName: 'ArticleLocation',
+      operationType: 'query',
+    );
+  }
+
+  @override
+  Future<List<GeoPoint>> route(GeoPoint from, GeoPoint to) async {
+    final _variables = <String, dynamic>{
+      'from': writeGeoPoint(from),
+      'to': writeGeoPoint(to),
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: routeDocument,
+      operationName: 'Route',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      'route',
+      (json) =>
+          GeoParsers.readRoute((json as List).cast<Map<String, dynamic>>()),
+      nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Route',
       operationType: 'query',
     );
   }

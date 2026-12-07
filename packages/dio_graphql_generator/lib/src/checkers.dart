@@ -194,3 +194,27 @@ const useCallAdapterChecker = TypeChecker.typeNamedLiterally(
   'UseCallAdapter',
   inPackage: _dg,
 );
+
+/// `@Deserializer`.
+const deserializerChecker = TypeChecker.typeNamedLiterally(
+  'Deserializer',
+  inPackage: _dg,
+);
+
+/// `@ListDeserializer`.
+const listDeserializerChecker = TypeChecker.typeNamedLiterally(
+  'ListDeserializer',
+  inPackage: _dg,
+);
+
+/// `@Serializer`.
+const serializerChecker = TypeChecker.typeNamedLiterally(
+  'Serializer',
+  inPackage: _dg,
+);
+
+/// `@ListSerializer`.
+const listSerializerChecker = TypeChecker.typeNamedLiterally(
+  'ListSerializer',
+  inPackage: _dg,
+);

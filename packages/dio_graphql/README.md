@@ -237,6 +237,54 @@ Future<Result<User>> user(@Arg(type: 'ID!') String id); // query built from User
 `Future<Result<...>>` and leaves the others as they are. Subscriptions take
 adapters from `Stream<T>`. It is the same API as retrofit's.
 
+## Parsing
+
+Results are parsed with your models' `fromJson`. Two things can change that.
+
+**On another isolate.** Large results can be parsed off the main isolate,
+so they do not drop frames. Pass any runner to the factory, such as
+`Isolate.run`, and mark the operations worth it:
+
+```dart
+abstract class UserApi {
+  factory UserApi(Dio dio, {GqlParseRunner? parseRunner}) = _UserApi;
+
+  @Query('users', parseOnRunner: true)
+  Future<List<User>> users({int? first});
+}
+
+final api = UserApi(dio, parseRunner: Isolate.run);
+// Flutter's compute, a pool, or your own rule work too:
+// parseRunner: <R>(parse) => compute((_) => parse(), null)
+```
+
+`@GraphQLApi(parseOnRunner: true)` sets it for every operation, and an
+operation's own value wins. Without a runner, results are parsed in place.
+GraphQL errors are checked before the runner is called. Your models need no
+changes: the generator puts the `fromJson` call in a static method, so
+nothing that cannot be sent to an isolate goes with it.
+
+**Your own functions.** For models without `fromJson` (`fromMap`,
+dart_mappable, hand-written), or to parse differently, annotate any
+top-level or static function in the API's library or one it imports:
+
+```dart
+@Deserializer(User)
+User readUser(Map<String, dynamic> json) => UserMapper.fromMap(json);
+
+@ListDeserializer(User) // optional: for List<User> results
+List<User> readUsers(List<Map<String, dynamic>> json) => ...;
+
+@Serializer(UserInput) // variables, in place of toJson
+Map<String, dynamic> writeUser(UserInput user) => user.toMap();
+
+@ListSerializer(UserInput)
+List<Map<String, dynamic>> writeUsers(List<UserInput> users) => ...;
+```
+
+Names are up to you. Two functions for one type, or a signature that does
+not fit, fail the build.
+
 ## Subscriptions
 
 ```dart

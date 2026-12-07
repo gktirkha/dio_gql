@@ -9,6 +9,7 @@ import 'gql_keys.dart';
 import 'gql_method.dart';
 import 'multipart.dart';
 import 'parse_error_logger.dart';
+import 'parse_runner.dart';
 import 'subscriptions.dart';
 
 /// Keys dio_graphql adds to `RequestOptions.extra`, for interceptors.
@@ -132,6 +133,111 @@ class GqlRawResult {
       return convert(value);
     } on Object catch (e, s) {
       errorLogger.logError(
+        e,
+        s,
+        GqlParseContext(
+          operationType: operationType,
+          operationName: operationName,
+          field: field,
+          json: value,
+          response: response,
+        ),
+      );
+      rethrow;
+    }
+  }
+
+  /// Like [unwrap], but parses with [parseRunner], such as `Isolate.run`,
+  /// when one is given. Errors are checked here first, so only [convert]
+  /// goes to the runner. [convert] must be sendable to wherever the runner
+  /// runs it: generated code passes a static method.
+  Future<T> unwrapAsync<T>(
+    String field,
+    T Function(Object? json) convert, {
+    required bool nullable,
+    GqlParseRunner? parseRunner,
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType = 'query',
+  }) async {
+    if (parseRunner == null) {
+      return unwrap(
+        field,
+        convert,
+        nullable: nullable,
+        errorLogger: errorLogger,
+        operationName: operationName,
+        operationType: operationType,
+      );
+    }
+    if (errors.isNotEmpty) throw _exception(errors);
+    final value = data?[field];
+    if (value == null && !nullable) {
+      throw _exception([
+        GraphQLError(message: 'No data returned for non-nullable "$field".'),
+      ]);
+    }
+    return _parseOn(
+      parseRunner,
+      value,
+      convert,
+      field,
+      errorLogger,
+      operationName,
+      operationType,
+    );
+  }
+
+  /// Like [toResponse], but parses with [parseRunner] when one is given.
+  Future<GqlResponse<T>> toResponseAsync<T>(
+    String field,
+    T Function(Object? json) convert, {
+    GqlParseRunner? parseRunner,
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType = 'query',
+  }) async {
+    if (parseRunner == null) {
+      return toResponse(
+        field,
+        convert,
+        errorLogger: errorLogger,
+        operationName: operationName,
+        operationType: operationType,
+      );
+    }
+    final value = data?[field];
+    return GqlResponse<T>(
+      data: value == null
+          ? null
+          : await _parseOn(
+              parseRunner,
+              value,
+              convert,
+              field,
+              errorLogger,
+              operationName,
+              operationType,
+            ),
+      errors: errors,
+      extensions: extensions,
+      response: response,
+    );
+  }
+
+  Future<T> _parseOn<T>(
+    GqlParseRunner runner,
+    Object? value,
+    T Function(Object? json) convert,
+    String field,
+    ParseErrorLogger? errorLogger,
+    String? operationName,
+    String operationType,
+  ) async {
+    try {
+      return await runParse(runner, convert, value);
+    } on Object catch (e, s) {
+      errorLogger?.logError(
         e,
         s,
         GqlParseContext(

@@ -88,7 +88,7 @@ Mistakes fail the build with a message that points at the code, instead of
 failing at runtime:
 
 - recursive models without `@GqlRecursion` (or `recursion_depth`), and models
-  without `fromJson`
+  without `fromJson` or a `@Deserializer`
 - variables whose GraphQL type cannot be inferred: add `@Arg(type: '...')`
 - `@GqlInclude`, `@GqlSkipIf` and `GqlVar` variables with no matching method
   parameter, and `@Arg(path:)` pointing at a missing field
@@ -99,6 +99,9 @@ failing at runtime:
   `CallAdapter`, or need constructor arguments
 - generic models whose `fromJson` / `toJson` converters do not match their
   type arguments
+- two `@Deserializer` (or `@ListDeserializer`, `@Serializer`,
+  `@ListSerializer`) functions for one type, or one whose signature does not
+  fit
 - hand-written documents with syntax errors, the wrong operation type,
   undeclared variables or an unknown root field
 

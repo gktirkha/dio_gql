@@ -54,6 +54,8 @@ Future<({String? output, List<String> errors})> generate(
 
 void main() {
   callAdapterTests();
+  parseRunnerTests();
+  parseFunctionTests();
   test(
     'generates selection from plain json_serializable-style classes',
     () async {
@@ -1225,5 +1227,264 @@ abstract class Api {
 ''');
       expect(r.errors.join(), contains('without required parameters'));
     });
+  });
+}
+
+void parseRunnerTests() {
+  group('parseOnRunner', () {
+    test('the operation wins over the API; parse is a static method', () async {
+      final r = await generate('''
+@GraphQLApi(parseOnRunner: true)
+abstract class Api {
+  factory Api(Dio dio, {GqlParseRunner? parseRunner}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('tag', parseOnRunner: false)
+  Future<Tag?> tag(@Arg(type: 'ID!') String id);
+
+  @Mutation('tag')
+  Future<GqlResponse<Tag>> addTag(String name);
+
+  @Mutation('clear')
+  Future<void> clear();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('GqlParseRunner? parseRunner;'));
+      expect(out, contains('this.parseRunner'));
+      expect(
+        out,
+        contains(
+          "return _result.unwrapAsync(\n      'tags',\n      _parseTags,\n",
+        ),
+      );
+      expect(out, contains('parseRunner: parseRunner,'));
+      expect(
+        out,
+        contains('static List<Tag> _parseTags(Object? json) => (json as List)'),
+      );
+      expect(out, contains("return _result.toResponseAsync(\n      'tag',"));
+      expect(out, contains('static Tag _parseAddTag(Object? json)'));
+      // parseOnRunner: false stays in place.
+      expect(out, isNot(contains('_parseTag(')));
+      expect(out, contains("return _result.unwrap(\n      'tag',"));
+      expect(out, isNot(contains('_parseClear')));
+    });
+
+    test('off by default; an operation can turn it on', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query.document('query Tags { tags { name } }', parseOnRunner: true)
+  Future<List<Tag>> tags();
+
+  @Query('tag')
+  Future<Tag> tag(@Arg(type: 'ID!') String id);
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('_parseTags,'));
+      expect(out, isNot(contains('_parseTag,')));
+    });
+
+    test('subscriptions parse each event on the runner', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {SubscriptionTransport? subscriptionTransport}) =
+      _Api;
+
+  @Subscription('tagAdded', parseOnRunner: true)
+  Stream<Tag> tagAdded();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('.asyncMap('));
+      expect(out, contains('_result.unwrapAsync('));
+      expect(out, contains('static Tag _parseTagAdded(Object? json)'));
+    });
+  });
+}
+
+void parseFunctionTests() {
+  const plain = '''
+class Point {
+  Point(this.x, this.y);
+  final int x;
+  final int y;
+}
+''';
+
+  group('parse functions', () {
+    test('deserializers replace fromJson; models need no fromJson', () async {
+      final r = await generate('''
+$plain
+@Deserializer(Point)
+Point readPoint(Map<String, dynamic> json) =>
+    Point(json['x'] as int, json['y'] as int);
+
+class Parsers {
+  @ListDeserializer(Tag)
+  static List<Tag> readTags(List<Map<String, dynamic>> json) =>
+      [for (final j in json) Tag.fromJson(j)];
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('point')
+  Future<Point?> point();
+
+  @Query('points')
+  Future<List<Point>> points();
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('maybeTags')
+  Future<List<Tag?>> maybeTags();
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains('point {\n    x\n    y\n  }'));
+      expect(out, contains('readPoint(json as Map<String, dynamic>)'));
+      expect(out, contains('readPoint(v0 as Map<String, dynamic>)'));
+      expect(
+        out,
+        contains(
+          'Parsers.readTags((json as List).cast<Map<String, dynamic>>())',
+        ),
+      );
+      // A list of nullable items maps fromJson.
+      expect(out, contains('v0 == null ? null : Tag.fromJson('));
+    });
+
+    test('serializers replace toJson for variables', () async {
+      final r = await generate('''
+$plain
+@Serializer(Point)
+Map<String, dynamic> writePoint(Point p) => {'x': p.x, 'y': p.y};
+
+@ListSerializer(Point)
+List<Object?> writePoints(List<Point> points) => [for (final p in points) writePoint(p)];
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Mutation('move')
+  Future<bool> move(Point to, Point? from, List<Point> path);
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(out, contains(r'$to: Point!'));
+      expect(out, contains(r'$path: [Point!]!'));
+      expect(out, contains("'to': writePoint(to),"));
+      expect(out, contains("if (from != null) 'from': writePoint(from),"));
+      expect(out, contains("'path': writePoints(path),"));
+    });
+
+    test('functions from an imported library, with a prefix', () async {
+      final readerWriter = TestReaderWriter(rootPackage: 'a');
+      await readerWriter.testing.loadIsolateSources();
+      final result = await testBuilder(
+        dioGraphqlBuilder(const BuilderOptions({})),
+        {
+          'a|lib/parsers.dart': '''
+import 'package:dio_graphql/dio_graphql.dart';
+class Point {
+  Point(this.x);
+  final int x;
+}
+@Deserializer(Point)
+Point readPoint(Object? json) => Point((json as Map)['x'] as int);
+''',
+          'a|lib/api.dart': '''
+import 'package:dio/dio.dart';
+import 'package:dio_graphql/dio_graphql.dart';
+import 'parsers.dart' show Point;
+import 'parsers.dart' as p;
+
+part 'api.g.dart';
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('point')
+  Future<Point> point();
+}
+''',
+        },
+        rootPackage: 'a',
+        readerWriter: readerWriter,
+        flattenOutput: true,
+      );
+      final out = result.readerWriter.testing.readString(
+        AssetId('a', 'lib/api.dio_graphql.g.part'),
+      );
+      expect(out, contains('(json) => p.readPoint(json)'));
+    });
+
+    for (final (name, source, message) in [
+      (
+        'two functions for one type',
+        '''
+@Deserializer(Tag)
+Tag a(Map<String, dynamic> json) => Tag.fromJson(json);
+@Deserializer(Tag)
+Tag b(Map<String, dynamic> json) => Tag.fromJson(json);
+''',
+        'Two @Deserializer functions for `Tag`: `a` and `b`',
+      ),
+      (
+        'wrong return type',
+        '''
+@Deserializer(Tag)
+String a(Map<String, dynamic> json) => '';
+''',
+        '@Deserializer(Tag) function must return `Tag`',
+      ),
+      (
+        'wrong parameter count',
+        '''
+@Serializer(Tag)
+Object? a(Tag t, int x) => null;
+''',
+        'must take exactly one required positional parameter',
+      ),
+      (
+        'list serializer taking one item',
+        '''
+@ListSerializer(Tag)
+Object? a(Tag t) => null;
+''',
+        '@ListSerializer(Tag) function must take `List<Tag>`',
+      ),
+    ]) {
+      test('build error: $name', () async {
+        final r = await generate('''
+$source
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+}
+''');
+        expect(r.errors.join('\n'), contains(message));
+      });
+    }
   });
 }

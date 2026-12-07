@@ -272,6 +272,62 @@ final api = Api(dio, errorLogger: LogParseErrors());
 for subscription events). GraphQL errors and network errors are not parse
 errors, so they are not logged here: use a `GqlInterceptor` for those.
 
+## Parsing large results on an isolate
+
+Parsing a big page on the main isolate can drop frames. Give the API a
+`GqlParseRunner` and mark the operations that return a lot:
+
+```dart
+abstract class Api {
+  factory Api(Dio dio, {GqlParseRunner? parseRunner}) = _Api;
+
+  @Query('users', parseOnRunner: true)
+  Future<Connection<User>> users({int? first, String? after});
+
+  @Query('me') // small: stays in place
+  Future<User> me();
+}
+```
+
+A runner is any `Future<R> Function<R>(FutureOr<R> Function() parse)`:
+
+```dart
+Api(dio, parseRunner: Isolate.run);                                  // Dart
+Api(dio, parseRunner: <R>(parse) => compute((_) => parse(), null)); // Flutter
+Api(dio, parseRunner: <R>(parse) async =>                           // web too
+    kIsWeb ? await parse() : await Isolate.run(parse));
+```
+
+`@GraphQLApi(parseOnRunner: true)` turns it on for every operation, and
+`parseOnRunner: false` on an operation opts out. Subscriptions parse each
+event on the runner. The data is copied to the isolate and back, so it is
+worth it for large results only. `errorLogger` still sees parse errors.
+
+## Models without `fromJson`
+
+Annotate a function, with any name, to parse or send a type:
+
+```dart
+@Deserializer(GeoPoint)
+GeoPoint readGeoPoint(Map<String, dynamic> json) =>
+    GeoPoint((json['lat'] as num).toDouble(), (json['lng'] as num).toDouble());
+
+@Serializer(GeoPoint)
+Map<String, dynamic> writeGeoPoint(GeoPoint p) => {'lat': p.lat, 'lng': p.lng};
+
+abstract final class GeoParsers {
+  @ListDeserializer(GeoPoint) // static methods work too
+  static List<GeoPoint> readRoute(List<Map<String, dynamic>> json) =>
+      [for (final j in json) readGeoPoint(j)];
+}
+```
+
+The generator finds them in the API's library and the libraries it imports,
+and uses them in place of `fromJson` / `toJson`: lists map the single
+function unless there is a list one. The selection set still comes from the
+class's fields. It also works for types that do have `fromJson`, to parse
+them differently.
+
 ## Retry
 
 Any Dio retry interceptor works. Requests with file uploads can be resent

@@ -9,6 +9,7 @@ import 'package:source_gen/source_gen.dart';
 import 'checkers.dart';
 import 'document.dart';
 import 'naming.dart';
+import 'parse_functions.dart';
 
 /// State shared while building one operation's selection.
 class SelectionContext {
@@ -29,7 +30,8 @@ class TypeHelper {
     required this.uploadScalar,
     this.scalars = const {},
     this.recursionDepth = 0,
-  });
+    ParseFunctions? parsers,
+  }) : parsers = parsers ?? ParseFunctions.none();
 
   /// GraphQL scalar name for `GqlUpload`.
   final String uploadScalar;
@@ -39,6 +41,10 @@ class TypeHelper {
 
   /// Default for `@GqlRecursion(maxDepth:)` on recursive fields.
   final int recursionDepth;
+
+  /// The user's `@Deserializer` / `@Serializer` functions, used in place
+  /// of `fromJson` / `toJson`.
+  final ParseFunctions parsers;
 
   // --- classification -----------------------------------------------------
 
@@ -211,10 +217,12 @@ class TypeHelper {
   ) {
     final cls = type.element as ClassElement;
     final name = cls.name!;
-    if (cls.getNamedConstructor('fromJson') == null) {
+    if (cls.getNamedConstructor('fromJson') == null &&
+        !parsers.deserializers.containsKey(cls)) {
       throw InvalidGenerationSource(
         '`$name` has no `fromJson` constructor. Result types must be '
-        'json_serializable or freezed classes.',
+        'json_serializable or freezed classes, or have a @Deserializer '
+        'function.',
         element: blame,
       );
     }
@@ -618,7 +626,8 @@ class TypeHelper {
         };
         if (scalar != null) return '$scalar$suffix';
       } else if (t.element is EnumElement ||
-          (t.element is ClassElement && hasToJson(t))) {
+          (t.element is ClassElement &&
+              (hasToJson(t) || parsers.serializers.containsKey(t.element)))) {
         return '$name$suffix';
       }
     }
@@ -638,6 +647,7 @@ class TypeHelper {
 
   /// Like [serialize], assuming [expr] is not `null` here.
   String serializeNonNull(DartType t, String expr, [int depth = 0]) {
+    if (_serializer(t) case final f?) return '${f.code}($expr)';
     final element = iterableElement(t);
     if (element != null) {
       final v = 'v$depth';
@@ -713,6 +723,56 @@ class TypeHelper {
     return '$v';
   }
 
+  /// The user's `@Serializer` or `@ListSerializer` function for [t].
+  ParseFunction? _serializer(DartType t) {
+    final ts = parsers.typeSystem;
+    if (ts == null || t is! InterfaceType) return null;
+    final nonNull = ts.promoteToNonNull(t);
+    final item = iterableElement(t);
+    final f = item is InterfaceType && !isNullable(item)
+        ? parsers.listSerializers[item.element]
+        : parsers.serializers[t.element];
+    return f != null && ts.isAssignableTo(nonNull, f.param) ? f : null;
+  }
+
+  /// The user's `@Deserializer` or `@ListDeserializer` function for [t]:
+  /// for generic classes, only one that returns exactly [t].
+  ParseFunction? _deserializer(InterfaceType t) {
+    final ts = parsers.typeSystem;
+    if (ts == null) return null;
+    final item = iterableElement(t);
+    final ParseFunction? f;
+    final InterfaceType model;
+    if (item != null) {
+      if (!_isCore(t, 'List') || item is! InterfaceType || isNullable(item)) {
+        return null;
+      }
+      f = parsers.listDeserializers[item.element];
+      model = item;
+    } else {
+      f = parsers.deserializers[t.element];
+      model = t;
+    }
+    if (f == null) return null;
+    if (model.typeArguments.isNotEmpty &&
+        f.returnType != ts.promoteToNonNull(t)) {
+      return null;
+    }
+    return f;
+  }
+
+  /// [expr], a JSON value, cast for the parameter type [param].
+  static String _jsonArgument(String expr, DartType param) {
+    if (_isAny(param)) return expr;
+    final item = iterableElement(param);
+    if (item != null) {
+      return _isAny(item)
+          ? '$expr as List'
+          : '($expr as List).cast<${item.getDisplayString()}>()';
+    }
+    return '$expr as ${param.getDisplayString()}';
+  }
+
   // --- results ------------------------------------------------------------
 
   /// Expression parsing the JSON value [expr] into Dart type [t].
@@ -730,6 +790,11 @@ class TypeHelper {
     Element blame,
     int depth,
   ) {
+    if (t is InterfaceType) {
+      if (_deserializer(t) case final f?) {
+        return '${f.code}(${_jsonArgument(expr, f.param)})';
+      }
+    }
     final element = iterableElement(t);
     if (element != null) {
       final v = 'v$depth';

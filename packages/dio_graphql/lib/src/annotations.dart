@@ -28,6 +28,7 @@ class GraphQLApi {
     this.queryMethod,
     this.contentType,
     this.callAdapter,
+    this.parseOnRunner,
   });
 
   /// The GraphQL endpoint.
@@ -64,6 +65,12 @@ class GraphQLApi {
   /// `Future<Result<User>>`. Other methods are generated as usual. A
   /// method's own `@UseCallAdapter` wins.
   final Type? callAdapter;
+
+  /// Whether results are parsed with the `parseRunner` passed to the API
+  /// factory, such as `Isolate.run`, for every operation. An operation's
+  /// own `parseOnRunner` wins. Without a runner, results are parsed in
+  /// place.
+  final bool? parseOnRunner;
 }
 
 /// Base class for [Query] and [Mutation].
@@ -75,6 +82,7 @@ abstract class GraphQLOperation {
     this.file,
     this.keys,
     this.contentType,
+    this.parseOnRunner,
   });
 
   /// The root field to select, and to unwrap from `data`.
@@ -104,6 +112,12 @@ abstract class GraphQLOperation {
   /// `@GraphQLApi(contentType:)`; when unset, the request is JSON, or
   /// multipart when it carries files. Not used by subscriptions.
   final String? contentType;
+
+  /// Whether this operation's result is parsed with the `parseRunner`
+  /// passed to the API factory, such as `Isolate.run`. Overrides
+  /// `@GraphQLApi(parseOnRunner:)`. Worth it for large results only: the
+  /// JSON and the parsed models are copied between isolates.
+  final bool? parseOnRunner;
 }
 
 /// A GraphQL query.
@@ -118,6 +132,7 @@ class Query extends GraphQLOperation {
     super.keys,
     this.method,
     super.contentType,
+    super.parseOnRunner,
   }) : super._();
 
   /// Uses a hand-written [document].
@@ -128,12 +143,14 @@ class Query extends GraphQLOperation {
     GqlKeys? keys,
     this.method,
     String? contentType,
+    bool? parseOnRunner,
   }) : super._(
          field,
          name: name,
          document: document,
          keys: keys,
          contentType: contentType,
+         parseOnRunner: parseOnRunner,
        );
 
   /// Uses the document in [file] (relative to the package root).
@@ -144,12 +161,14 @@ class Query extends GraphQLOperation {
     GqlKeys? keys,
     this.method,
     String? contentType,
+    bool? parseOnRunner,
   }) : super._(
          field,
          name: name,
          file: file,
          keys: keys,
          contentType: contentType,
+         parseOnRunner: parseOnRunner,
        );
 
   /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)`;
@@ -166,6 +185,7 @@ class Mutation extends GraphQLOperation {
     super.name,
     super.keys,
     super.contentType,
+    super.parseOnRunner,
   }) : super._();
 
   /// Uses a hand-written [document].
@@ -175,12 +195,14 @@ class Mutation extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     String? contentType,
+    bool? parseOnRunner,
   }) : super._(
          field,
          name: name,
          document: document,
          keys: keys,
          contentType: contentType,
+         parseOnRunner: parseOnRunner,
        );
 
   /// Uses the document in [file] (relative to the package root).
@@ -190,12 +212,14 @@ class Mutation extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     String? contentType,
+    bool? parseOnRunner,
   }) : super._(
          field,
          name: name,
          file: file,
          keys: keys,
          contentType: contentType,
+         parseOnRunner: parseOnRunner,
        );
 }
 
@@ -205,7 +229,12 @@ class Mutation extends GraphQLOperation {
 /// factory, not Dio.
 class Subscription extends GraphQLOperation {
   /// Generates a subscription selecting the root [field].
-  const Subscription(String super.field, {super.name, super.keys}) : super._();
+  const Subscription(
+    String super.field, {
+    super.name,
+    super.keys,
+    super.parseOnRunner,
+  }) : super._();
 
   /// Uses a hand-written [document].
   const Subscription.document(
@@ -213,7 +242,14 @@ class Subscription extends GraphQLOperation {
     String? field,
     String? name,
     GqlKeys? keys,
-  }) : super._(field, name: name, document: document, keys: keys);
+    bool? parseOnRunner,
+  }) : super._(
+         field,
+         name: name,
+         document: document,
+         keys: keys,
+         parseOnRunner: parseOnRunner,
+       );
 
   /// Uses the document in [file] (relative to the package root).
   const Subscription.file(
@@ -221,7 +257,14 @@ class Subscription extends GraphQLOperation {
     String? field,
     String? name,
     GqlKeys? keys,
-  }) : super._(field, name: name, file: file, keys: keys);
+    bool? parseOnRunner,
+  }) : super._(
+         field,
+         name: name,
+         file: file,
+         keys: keys,
+         parseOnRunner: parseOnRunner,
+       );
 }
 
 /// Customizes how a method parameter becomes a GraphQL variable.

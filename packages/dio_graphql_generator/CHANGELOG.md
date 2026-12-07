@@ -12,6 +12,15 @@
 * Every generated API takes `errorLogger:` (add `ParseErrorLogger?
   errorLogger` to your factory to use it) and passes it, with the operation
   name and type, to each result it parses, subscriptions included.
+* Every generated API takes `parseRunner:`. Operations with
+  `parseOnRunner: true` get a static `_parse<Name>` method, so the closure
+  sent to the runner holds nothing but the JSON, and call
+  `unwrapAsync` / `toResponseAsync` (`asyncMap` for subscriptions).
+* Finds `@Deserializer`, `@ListDeserializer`, `@Serializer` and
+  `@ListSerializer` functions in the API's library and its imports
+  (prefixed ones included) and calls them in place of `fromJson` /
+  `toJson`. Models with a `@Deserializer` need no `fromJson`. Build errors
+  for two functions for one type and for signatures that do not fit.
 
 ## 1.2.2
 

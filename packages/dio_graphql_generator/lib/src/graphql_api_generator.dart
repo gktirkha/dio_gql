@@ -12,6 +12,7 @@ import 'checkers.dart';
 import 'document.dart';
 import 'document_parser.dart';
 import 'naming.dart';
+import 'parse_functions.dart';
 import 'type_helper.dart';
 
 /// Generates implementations for classes annotated with [GraphQLApi].
@@ -61,6 +62,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       uploadScalar: uploadScalar,
       scalars: scalars,
       recursionDepth: recursionDepth,
+      parsers: ParseFunctions.find(element.library),
     );
     final apiName = element.name!;
     final baseUrl = annotation.peek('baseUrl')?.stringValue;
@@ -73,6 +75,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final apiGet = _isGet(annotation.peek('queryMethod'));
     final apiContentType = annotation.peek('contentType')?.stringValue;
     final apiAdapter = annotation.peek('callAdapter')?.typeValue;
+    final apiOnRunner = annotation.peek('parseOnRunner')?.boolValue ?? false;
 
     final plans = <(MethodElement, _Plan)>[
       for (final m in element.methods)
@@ -86,6 +89,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               apiGet: apiGet,
               apiContentType: apiContentType,
               apiAdapter: apiAdapter,
+              apiOnRunner: apiOnRunner,
             ),
           ),
     ];
@@ -118,6 +122,15 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               ..docs.add(
                 '/// Told about errors thrown while parsing results; they '
                 'are still rethrown.',
+              ),
+          ),
+          Field(
+            (f) => f
+              ..name = 'parseRunner'
+              ..type = refer('GqlParseRunner?')
+              ..docs.add(
+                '/// Parses results of operations with `parseOnRunner: true`, '
+                'such as `Isolate.run`.',
               ),
           ),
           if (hasSubscriptions)
@@ -158,6 +171,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
                 Parameter(
                   (p) => p
                     ..name = 'errorLogger'
+                    ..named = true
+                    ..toThis = true,
+                ),
+                Parameter(
+                  (p) => p
+                    ..name = 'parseRunner'
                     ..named = true
                     ..toThis = true,
                 ),
@@ -209,6 +228,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     required bool apiGet,
     required String? apiContentType,
     required DartType? apiAdapter,
+    required bool apiOnRunner,
   }) async {
     final opObject = operationChecker.firstAnnotationOf(m);
     if (opObject == null) {
@@ -402,6 +422,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       onSend: onSend,
       onReceive: onReceive,
       adapter: adapter,
+      onRunner:
+          kind != _ResultKind.none &&
+          (op.peek('parseOnRunner')?.boolValue ?? apiOnRunner),
     );
 
     if (customDocument != null || file != null) {
@@ -624,17 +647,24 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     final operationName = plan.operationName == null
         ? 'null'
         : _dartString(plan.operationName!);
-    String convert() => '(json) => ${types.deserialize(t!, 'json', m)}';
+    // On a runner, a static method: a closure here could hold the API
+    // instance, whose Dio cannot be sent to another isolate.
+    final parseName = '_parse${pascalCase(m.name!)}';
+    String convert() => plan.onRunner
+        ? parseName
+        : '(json) => ${types.deserialize(t!, 'json', m)}';
+    final async = plan.onRunner ? 'Async' : '';
 
     // Lets errorLogger see parse errors with the operation they belong to.
     final logged =
+        '${plan.onRunner ? 'parseRunner: parseRunner, ' : ''}'
         'errorLogger: errorLogger, operationName: $operationName, '
         "operationType: '${plan.opType}'";
 
     if (isSubscription) {
       final map = plan.kind == _ResultKind.response
-          ? '_result.toResponse($field, ${convert()}, $logged)'
-          : '_result.unwrap($field, ${convert()}, '
+          ? '_result.toResponse$async($field, ${convert()}, $logged)'
+          : '_result.unwrap$async($field, ${convert()}, '
                 'nullable: ${TypeHelper.isNullable(t!)}, $logged)';
       body
         ..writeln('return GqlRuntime.subscribe(')
@@ -643,7 +673,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..writeln('operationName: $operationName,')
         ..writeln('variables: _variables,')
         ..writeln(keys == null ? '' : 'keys: $keys,')
-        ..writeln(').map((_result) => $map);');
+        ..writeln(
+          ').${plan.onRunner ? 'asyncMap' : 'map'}((_result) => $map);',
+        );
     } else {
       _writeHttpCall(
         body,
@@ -661,12 +693,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
           body.writeln('_result.ensureNoErrors();');
         case _ResultKind.unwrap:
           body.writeln(
-            'return _result.unwrap($field, ${convert()}, '
+            'return _result.unwrap$async($field, ${convert()}, '
             'nullable: ${TypeHelper.isNullable(t!)}, $logged);',
           );
         case _ResultKind.response:
           body.writeln(
-            'return _result.toResponse($field, ${convert()}, $logged);',
+            'return _result.toResponse$async($field, ${convert()}, $logged);',
           );
       }
     }
@@ -702,7 +734,24 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
         ..optionalParameters.addAll(optional)
         ..body = Code(body.toString()),
     );
-    if (adapter == null) return [call];
+    final parse = plan.onRunner
+        ? Method(
+            (b) => b
+              ..static = true
+              ..name = parseName
+              ..returns = refer(_typeCode(t!))
+              ..requiredParameters.add(
+                Parameter(
+                  (p) => p
+                    ..name = 'json'
+                    ..type = refer('Object?'),
+                ),
+              )
+              ..lambda = true
+              ..body = Code(types.deserialize(t, 'json', m)),
+          )
+        : null;
+    if (adapter == null) return [call, ?parse];
 
     final args = [
       for (final p in m.formalParameters)
@@ -722,6 +771,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
           ),
       ),
       call,
+      ?parse,
     ];
   }
 
@@ -950,6 +1000,7 @@ class _Plan {
     required this.onSend,
     required this.onReceive,
     required this.adapter,
+    required this.onRunner,
   });
 
   final String opType;
@@ -969,4 +1020,7 @@ class _Plan {
 
   /// The call adapter, if the method has one.
   final ResolvedCallAdapter? adapter;
+
+  /// Whether the result is parsed with the factory's `parseRunner`.
+  final bool onRunner;
 }

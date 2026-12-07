@@ -8,7 +8,7 @@ part of 'user_api.dart';
 
 // ignore_for_file: no_leading_underscores_for_local_identifiers
 class _UserApi implements UserApi {
-  _UserApi(this._dio, {this.baseUrl, this.errorLogger}) {
+  _UserApi(this._dio, {this.baseUrl, this.errorLogger, this.parseRunner}) {
     baseUrl ??= 'https://api.example.com/graphql';
   }
 
@@ -19,6 +19,9 @@ class _UserApi implements UserApi {
 
   /// Told about errors thrown while parsing results; they are still rethrown.
   ParseErrorLogger? errorLogger;
+
+  /// Parses results of operations with `parseOnRunner: true`, such as `Isolate.run`.
+  GqlParseRunner? parseRunner;
 
   /// GraphQL document sent by [getUser].
   static const String getUserDocument = r'''query GetUser($id: ID!) {

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:dio_graphql/dio_graphql.dart';
 
 import 'feed_models.dart';
+import 'geo.dart';
 import 'result.dart';
 
 part 'feed_api.g.dart';
@@ -13,6 +14,7 @@ abstract class FeedApi {
     String? baseUrl,
     SubscriptionTransport? subscriptionTransport,
     ParseErrorLogger? errorLogger,
+    GqlParseRunner? parseRunner,
   }) = _FeedApi;
 
   @Query('article')
@@ -30,7 +32,9 @@ abstract class FeedApi {
     bool withComments = false,
   });
 
-  @Query('articles')
+  /// Pages can be large, so they are parsed with the `parseRunner` passed
+  /// to the factory, such as `Isolate.run`. Without one, in place.
+  @Query('articles', parseOnRunner: true)
   Future<Connection<Article>> articles({
     int? first,
     String? after,
@@ -42,6 +46,17 @@ abstract class FeedApi {
     DateTime since, {
     bool withComments = false,
   });
+
+  /// [GeoPoint] has no `fromJson`; `readGeoPoint` in geo.dart parses it.
+  @Query('articleLocation')
+  Future<GeoPoint?> articleLocation(@Arg(type: 'ID!') String id);
+
+  /// `writeGeoPoint` sends [from] and [to]; `GeoParsers.readRoute` parses the list.
+  @Query('route')
+  Future<List<GeoPoint>> route(
+    @Arg(type: 'GeoPointInput!') GeoPoint from,
+    @Arg(type: 'GeoPointInput!') GeoPoint to,
+  );
 
   @Query('search')
   Future<List<SearchResult>> search(String term);

@@ -14,6 +14,18 @@
   operation name and type, the root field, the JSON that failed, and the
   response. The error is still rethrown. GraphQL and network errors are not
   logged there. `GqlRawResult.unwrap` and `toResponse` take `errorLogger:`.
+* Parsing on a runner: add `GqlParseRunner? parseRunner` to an API factory
+  and pass `Isolate.run`, Flutter's `compute` or any function of type
+  `Future<R> Function<R>(FutureOr<R> Function() parse)`. Operations with
+  `parseOnRunner: true` (on `@Query`, `@Mutation` or `@Subscription`, or on
+  `@GraphQLApi` for all; the operation wins) parse their results with it.
+  Off by default; without a runner, results are parsed in place. GraphQL
+  errors are checked first. `GqlRawResult.unwrapAsync` and
+  `toResponseAsync` take the runner.
+* `@Deserializer(Type)`, `@ListDeserializer(Type)`, `@Serializer(Type)` and
+  `@ListSerializer(Type)`: annotate any top-level or static function to
+  parse results or send variables of that type in place of `fromJson` /
+  `toJson`, for models without them or to parse differently.
 
 ## 1.2.2
 

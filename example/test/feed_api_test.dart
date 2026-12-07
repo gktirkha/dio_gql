@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:dio_graphql/dio_graphql.dart';
 import 'package:dio_graphql_example/feed_api.dart';
 import 'package:dio_graphql_example/feed_models.dart';
+import 'package:dio_graphql_example/geo.dart';
 import 'package:dio_graphql_example/result.dart';
 import 'package:test/test.dart';
 
@@ -154,6 +157,65 @@ void main() {
     final failed = await api.articleResult('2');
     expect(failed, isA<Failure<Article>>());
     expect((failed as Failure<Article>).codes, ['NOT_FOUND']);
+  });
+
+  test('parseOnRunner operations parse with the parseRunner', () async {
+    final ran = <Object?>[];
+    Future<R> runner<R>(FutureOr<R> Function() parse) async {
+      final value = await Isolate.run(parse);
+      ran.add(value);
+      return value;
+    }
+
+    final onRunner = FeedApi(
+      Dio(BaseOptions(baseUrl: 'https://api.example.com/graphql'))
+        ..httpClientAdapter = adapter,
+      parseRunner: runner,
+    );
+    adapter.body = {
+      'data': {
+        'articles': {
+          'edges': [
+            {'cursor': 'c1', 'node': _article('1')},
+          ],
+          'pageInfo': {'hasNextPage': false, 'endCursor': 'c1'},
+        },
+      },
+    };
+    final page = await onRunner.articles(first: 1);
+    expect(page.nodes.single.title, 'Title 1');
+    expect(ran.single, isA<Connection<Article>>());
+
+    // article has no parseOnRunner: parsed in place.
+    adapter.body = {
+      'data': {'article': _article('2')},
+    };
+    await onRunner.article('2');
+    expect(ran, hasLength(1));
+  });
+
+  test('annotated parse functions read and send a model', () async {
+    adapter.body = {
+      'data': {
+        'articleLocation': {'lat': 52.5, 'lng': 13},
+      },
+    };
+    expect(await api.articleLocation('1'), const GeoPoint(52.5, 13));
+
+    adapter.body = {
+      'data': {
+        'route': [
+          {'lat': 1, 'lng': 2},
+          {'lat': 3, 'lng': 4},
+        ],
+      },
+    };
+    final route = await api.route(const GeoPoint(1, 2), const GeoPoint(3, 4));
+    expect(route, [const GeoPoint(1, 2), const GeoPoint(3, 4)]);
+    expect(sent(1)['variables'], {
+      'from': {'lat': 1.0, 'lng': 2.0},
+      'to': {'lat': 3.0, 'lng': 4.0},
+    });
   });
 
   test('freezed union keyed by __typename', () async {
