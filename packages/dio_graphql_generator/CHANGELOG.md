@@ -1,3 +1,11 @@
+## 1.4.0
+
+* Requires dio_graphql 1.4.0.
+* Supports `GqlMethod.query` in `@GraphQLApi(queryMethod:)` and
+  `@Query(method:)`.
+* New `query_method` build option (`post`, `get` or `query`): the default
+  HTTP method for queries when neither annotation sets one.
+
 ## 1.3.1
 
 * Requires dio_graphql 1.3.1.

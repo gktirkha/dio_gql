@@ -49,10 +49,12 @@ class GraphQLApi {
   /// An operation's own `keys` win.
   final GqlKeys? keys;
 
-  /// HTTP method for every query: [GqlMethod.post] (the default) or
-  /// [GqlMethod.get], which sends the query in the URL so caches and CDNs
-  /// can store it. A query's own `method` wins. Mutations, subscriptions and
-  /// queries with file uploads always use POST.
+  /// HTTP method for every query: [GqlMethod.post], [GqlMethod.get], which
+  /// sends the query in the URL so caches and CDNs can store it, or
+  /// [GqlMethod.query], which sends the body under the HTTP `QUERY` method.
+  /// A query's own `method` wins. When unset, the generator's `query_method`
+  /// build option applies (default `post`). Mutations and subscriptions
+  /// always use POST, and GET queries cannot send file uploads.
   final GqlMethod? queryMethod;
 
   /// Content type of every query and mutation, such as
@@ -171,9 +173,11 @@ class Query extends GraphQLOperation {
          parseOnRunner: parseOnRunner,
        );
 
-  /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)`;
-  /// defaults to [GqlMethod.post]. [GqlMethod.get] sends the query in the
-  /// URL and cannot be used with file uploads.
+  /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)` and
+  /// the `query_method` build option (default [GqlMethod.post]).
+  /// [GqlMethod.get] sends the query in the URL and cannot be used with file
+  /// uploads; [GqlMethod.query] sends the body under the HTTP `QUERY`
+  /// method.
   final GqlMethod? method;
 }
 

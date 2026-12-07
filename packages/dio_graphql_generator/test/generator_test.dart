@@ -1,6 +1,7 @@
 import 'package:build/build.dart';
 import 'package:build_test/build_test.dart';
 import 'package:dio_graphql_generator/builder.dart';
+import 'package:dio_graphql_generator/src/graphql_api_generator.dart';
 import 'package:test/test.dart';
 
 const _header = '''
@@ -871,6 +872,74 @@ abstract class Api {
       expect(
         r.errors.join('\n'),
         contains('GET queries cannot send file uploads'),
+      );
+    });
+
+    test('QUERY is emitted and allows uploads', () async {
+      final r = await generate('''
+@GraphQLApi(queryMethod: GqlMethod.query)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('scan')
+  Future<Tag> scan(GqlUpload file);
+
+  @Mutation('addTag')
+  Future<Tag> addTag(String name);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect('method: GqlMethod.query,'.allMatches(r.output!).length, 1);
+    });
+
+    test(
+      'query_method build option is the default; annotations override',
+      () async {
+        const api = '''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+
+  @Query('tag', method: GqlMethod.post)
+  Future<Tag> tag(String name);
+
+  @Mutation('addTag')
+  Future<Tag> addTag(String name);
+}
+''';
+        final r = await generate(api, config: {'query_method': 'query'});
+        expect(r.errors, isEmpty);
+        expect(r.output, isNot(contains('GqlMethod.post')));
+        expect('method: GqlMethod.query,'.allMatches(r.output!).length, 1);
+
+        final overridden = await generate(
+          api.replaceFirst(
+            '@GraphQLApi()',
+            '@GraphQLApi(queryMethod: GqlMethod.get)',
+          ),
+          config: {'query_method': 'query'},
+        );
+        expect(overridden.output, isNot(contains('GqlMethod.query')));
+        expect(
+          'method: GqlMethod.get,'.allMatches(overridden.output!).length,
+          1,
+        );
+      },
+    );
+
+    test('query_method build option is validated', () {
+      expect(
+        () =>
+            GraphQLApiGenerator(const BuilderOptions({'query_method': 'put'})),
+        throwsArgumentError,
+      );
+      expect(
+        GraphQLApiGenerator(const BuilderOptions({'query_method': 'GET'}))
+            .queryMethod,
+        'get',
       );
     });
   });

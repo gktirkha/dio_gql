@@ -12,7 +12,7 @@ the model you return is the selection set.
 - Uses your json_serializable or freezed models as they are.
 - Covers queries, mutations, subscriptions, file uploads, unions, fragments
   and pagination.
-- Adapts to your server: key names, content type, GET, CSRF headers.
+- Adapts to your server: key names, content type, GET or QUERY, CSRF headers.
 
 ## Quick start
 
@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.3.1
+  dio_graphql: ^1.4.0
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.3.1
+  dio_graphql_generator: ^1.4.0
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -352,6 +352,9 @@ a whole API or for one operation:
 - **`GqlContentType`**: `json` (the default), `multipart` (the default with
   files, and also usable without them), `text`, or any other string.
 - **`GqlMethod.get`** sends queries in the URL, for HTTP caches.
+  **`GqlMethod.query`** uses the HTTP `QUERY` method: cacheable like GET,
+  with the request in the body like POST. Set the default for every API
+  with the generator's `query_method` build option.
 
 ## Dio integration
 

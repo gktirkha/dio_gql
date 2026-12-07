@@ -82,7 +82,7 @@ browsers send them without a CORS preflight. Check that your server accepts
 the type: graphql-yoga, for example, answers `text/plain` with 415.
 Subscriptions and GET queries have no body and ignore the content type.
 
-## Queries over GET
+## Queries over GET or QUERY
 
 Queries are POSTed by default. To let HTTP caches and CDNs store them, send
 them with GET instead: the document, operation name and JSON-encoded
@@ -109,6 +109,24 @@ Mutations and subscriptions never use GET, and a GET query with a
 `GqlUpload` parameter fails the build. GET requests carry the preflight
 headers, like uploads do (see [File uploads](#file-uploads)). Long documents can exceed
 URL limits, so prefer GET for small, cacheable queries.
+
+`GqlMethod.query` sends the HTTP `QUERY` method (an IETF draft): safe and
+cacheable like GET, with the request in the body like POST, so long
+documents, any content type and file uploads all work. Use it once your
+server and every proxy in between accept it.
+
+To change the default for every API in a package, set `query_method` in
+`build.yaml`. `@GraphQLApi(queryMethod:)` and a query's own `method` still
+win:
+
+```yaml
+targets:
+  $default:
+    builders:
+      dio_graphql_generator:
+        options:
+          query_method: get # post (default), get or query
+```
 
 ## Interceptors for GraphQL: `GqlInterceptor`
 

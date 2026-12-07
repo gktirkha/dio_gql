@@ -18,7 +18,7 @@ import 'type_helper.dart';
 /// Generates implementations for classes annotated with [GraphQLApi].
 class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
   /// Creates the generator from builder [options]:
-  /// `upload_scalar`, `scalars` and `recursion_depth`.
+  /// `upload_scalar`, `scalars`, `recursion_depth` and `query_method`.
   GraphQLApiGenerator([BuilderOptions? options])
     : uploadScalar = options?.config['upload_scalar'] as String? ?? 'Upload',
       scalars = {
@@ -27,7 +27,22 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
           '${e.key}': '${e.value}',
       },
       recursionDepth = options?.config['recursion_depth'] as int? ?? 0,
+      queryMethod = _queryMethodOption(options?.config['query_method']),
       super(inPackage: 'dio_graphql');
+
+  static String _queryMethodOption(Object? value) {
+    final name = (value as String? ?? 'post').toLowerCase();
+    if (!_methods.contains(name)) {
+      throw ArgumentError.value(
+        value,
+        'query_method',
+        'Must be one of ${_methods.join(', ')}',
+      );
+    }
+    return name;
+  }
+
+  static const _methods = ['post', 'get', 'query'];
 
   /// GraphQL scalar name for `GqlUpload` variables.
   final String uploadScalar;
@@ -37,6 +52,10 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
 
   /// Default recursion depth for recursive model fields.
   final int recursionDepth;
+
+  /// Default HTTP method for queries (`GqlMethod` name): `post`, `get` or
+  /// `query`. `@GraphQLApi(queryMethod:)` and `@Query(method:)` override it.
+  final String queryMethod;
 
   @override
   Future<String> generateForAnnotatedElement(
@@ -72,7 +91,8 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       annotation.peek('preflightHeaders')?.objectValue,
     );
     final apiKeys = annotation.peek('keys')?.objectValue;
-    final apiGet = _isGet(annotation.peek('queryMethod'));
+    final apiMethod =
+        _methodName(annotation.peek('queryMethod')) ?? queryMethod;
     final apiContentType = annotation.peek('contentType')?.stringValue;
     final apiAdapter = annotation.peek('callAdapter')?.typeValue;
     final apiOnRunner = annotation.peek('parseOnRunner')?.boolValue ?? false;
@@ -86,7 +106,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               m,
               types,
               buildStep,
-              apiGet: apiGet,
+              apiMethod: apiMethod,
               apiContentType: apiContentType,
               apiAdapter: apiAdapter,
               apiOnRunner: apiOnRunner,
@@ -227,7 +247,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     MethodElement m,
     TypeHelper types,
     BuildStep buildStep, {
-    required bool apiGet,
+    required String apiMethod,
     required String? apiContentType,
     required DartType? apiAdapter,
     required bool apiOnRunner,
@@ -377,12 +397,12 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       }
     }
 
-    // GET: the query's own `method`, else `@GraphQLApi(queryMethod:)`.
-    final methodReader = op.peek('method');
-    final isGet =
-        opType == 'query' &&
-        (methodReader == null ? apiGet : _isGet(methodReader));
-    if (isGet) {
+    // Queries: the query's own `method`, else `@GraphQLApi(queryMethod:)`,
+    // else the `query_method` build option. Others always POST.
+    final method = opType == 'query'
+        ? _methodName(op.peek('method')) ?? apiMethod
+        : 'post';
+    if (method == 'get') {
       for (final v in variables) {
         if (TypeHelper.containsUpload(v.param.type)) {
           throw InvalidGenerationSource(
@@ -420,7 +440,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       required String field,
     }) => _Plan(
       opType: opType,
-      isGet: isGet,
+      method: method,
       contentType: contentType,
       operationName: operationName,
       document: document,
@@ -859,7 +879,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       body.writeln('preflightHeaders: $preflightHeaders,');
     }
     if (keys != null) body.writeln('keys: $keys,');
-    if (plan.isGet) body.writeln('method: GqlMethod.get,');
+    if (plan.method != 'post') {
+      body.writeln('method: GqlMethod.${plan.method},');
+    }
     if (plan.contentType case final type?) {
       body.writeln('contentType: ${_dartString(type)},');
     }
@@ -943,9 +965,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     'errorCode': 'code',
   };
 
-  /// Whether [method], a `GqlMethod` constant, is `GqlMethod.get`.
-  static bool _isGet(ConstantReader? method) =>
-      method?.objectValue.getField('_name')?.toStringValue() == 'get';
+  /// The name of [method], a `GqlMethod` constant, or null when unset.
+  static String? _methodName(ConstantReader? method) =>
+      method?.objectValue.getField('_name')?.toStringValue();
 
   /// The `keys` of [m]'s `@Query` / `@Mutation` / `@Subscription`, if set.
   static DartObject? _operationKeys(MethodElement m) {
@@ -998,7 +1020,7 @@ class _Variable {
 class _Plan {
   _Plan({
     required this.opType,
-    required this.isGet,
+    required this.method,
     required this.contentType,
     required this.operationName,
     required this.document,
@@ -1016,7 +1038,9 @@ class _Plan {
   });
 
   final String opType;
-  final bool isGet;
+
+  /// `GqlMethod` name: `post`, `get` or `query`.
+  final String method;
   final String? contentType;
   final String? operationName;
   final String document;

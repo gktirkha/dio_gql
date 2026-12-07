@@ -255,6 +255,56 @@ void main() {
     });
   });
 
+  group('QUERY', () {
+    Future<GqlRawResult> query({
+      String operationType = 'query',
+      Map<String, dynamic> variables = const {},
+    }) => GqlRuntime.execute(
+      dio,
+      baseUrl: null,
+      document: 'query GetUser { user { id } }',
+      operationName: 'GetUser',
+      operationType: operationType,
+      variables: variables,
+      method: GqlMethod.query,
+    );
+
+    test('sends the body like POST under the QUERY method', () async {
+      final r = await query(variables: {'id': '1'});
+      final req = adapter.requests.single;
+      expect(req.method, 'QUERY');
+      expect(req.uri.queryParameters, isEmpty);
+      expect(req.contentType, startsWith('application/json'));
+      expect(jsonDecode(adapter.bodies.single), {
+        'query': 'query GetUser { user { id } }',
+        'operationName': 'GetUser',
+        'variables': {'id': '1'},
+      });
+      expect(r.unwrap('user', (j) => j, nullable: false), {'id': '1'});
+    });
+
+    test('can send uploads', () async {
+      await query(
+        variables: {
+          'file': GqlUpload.fromBytes([1], filename: 'a'),
+        },
+      );
+      final req = adapter.requests.single;
+      expect(req.method, 'QUERY');
+      expect(req.contentType, startsWith('multipart/form-data'));
+    });
+
+    test('rejects mutations and subscriptions', () {
+      expect(() => query(operationType: 'mutation'), throwsArgumentError);
+      expect(() => query(operationType: 'subscription'), throwsArgumentError);
+      expect(adapter.requests, isEmpty);
+    });
+
+    test('httpName', () {
+      expect(GqlMethod.values.map((m) => m.httpName), ['POST', 'GET', 'QUERY']);
+    });
+  });
+
   group('content type', () {
     Future<void> send(String? contentType, {Map<String, dynamic>? vars}) =>
         GqlRuntime.execute(

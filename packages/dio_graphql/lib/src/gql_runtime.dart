@@ -293,7 +293,8 @@ abstract final class GqlRuntime {
   /// Sends one operation through [dio] and decodes the response.
   ///
   /// With [GqlMethod.get], a query goes in the URL instead of the body; it
-  /// cannot be a mutation or send file uploads.
+  /// cannot be a mutation or send file uploads. [GqlMethod.query] sends the
+  /// body as POST does, under the HTTP `QUERY` method; queries only.
   ///
   /// [contentType] picks the body: a [GqlContentType.multipart] type sends a
   /// multipart request, even without files; any other type sends the JSON
@@ -320,8 +321,8 @@ abstract final class GqlRuntime {
     final extracted = extractUploads(variables, root: keys.variables);
     final hasUploads = extracted.files.isNotEmpty;
     final isGet = method == GqlMethod.get;
-    if (isGet && operationType != 'query') {
-      throw ArgumentError('Only queries can be sent with GET.');
+    if (method != GqlMethod.post && operationType != 'query') {
+      throw ArgumentError('Only queries can be sent with ${method.httpName}.');
     }
     if (isGet && hasUploads) {
       throw ArgumentError('GET requests cannot send file uploads.');
@@ -355,7 +356,7 @@ abstract final class GqlRuntime {
     }
 
     final options = Options(
-      method: isGet ? 'GET' : 'POST',
+      method: method.httpName,
       headers: requestHeaders,
       // FormData sets its own multipart type with the boundary.
       contentType: isGet || isMultipart ? null : type,

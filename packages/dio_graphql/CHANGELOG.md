@@ -1,3 +1,10 @@
+## 1.4.0
+
+* `GqlMethod.query` sends queries with the HTTP `QUERY` method: the body
+  goes as with POST (JSON, text or multipart, uploads included), under a
+  safe, cacheable method. Queries only.
+* `GqlMethod.httpName` gives the method's name on the wire.
+
 ## 1.3.1
 
 * No changes; released with dio_graphql_generator 1.3.1.
