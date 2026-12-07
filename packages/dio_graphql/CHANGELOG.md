@@ -1,3 +1,7 @@
+## 1.3.1
+
+* No changes; released with dio_graphql_generator 1.3.1.
+
 ## 1.3.0
 
 * `@Arg(type:)` needs no `!`: it is added from the Dart type, at each list

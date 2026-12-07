@@ -1,3 +1,7 @@
+## 1.3.1
+
+* Requires dio_graphql 1.3.1.
+
 ## 1.3.0
 
 * Generated APIs no longer report `unused_element_parameter` when the
