@@ -27,6 +27,11 @@ abstract final class GqlExtra {
   /// same key names. `GqlOperation.of(options)` reads it.
   static const keys = 'gql.keys';
 
+  /// The same key names as [keys], as a plain `Map<String, String>`
+  /// ([GqlKeys.toMap]), so debug tools and other packages can read the body
+  /// without importing dio_graphql.
+  static const keyNames = 'gql.keyNames';
+
   /// How many times `GqlInterceptor.retry` has resent the request.
   static const retries = 'gql.retries';
 }
@@ -367,6 +372,7 @@ abstract final class GqlRuntime {
         GqlExtra.operationType: operationType,
         GqlExtra.hasUploads: hasUploads,
         GqlExtra.keys: keys,
+        GqlExtra.keyNames: keys.toMap(),
       },
     );
 

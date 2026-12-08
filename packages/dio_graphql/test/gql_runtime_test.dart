@@ -462,6 +462,18 @@ void main() {
           keys: keys,
         );
 
+    test('key names travel in extra as a plain map', () async {
+      await runWith(const {});
+      final names =
+          adapter.requests.single.extra[GqlExtra.keyNames]
+              as Map<String, String>;
+      expect(names, keys.toMap());
+      expect(names['query'], 'q');
+      expect(names['data'], 'result');
+      expect(names['errorCode'], 'code');
+      expect(names.keys, hasLength(11));
+    });
+
     test('name the request and read the response', () async {
       adapter.body = {
         'result': {

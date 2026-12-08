@@ -64,6 +64,22 @@ class GqlKeys {
   /// `filePrefix: 'file_', fileSuffix: '_upload'`. See [filePrefix].
   final String fileSuffix;
 
+  /// Every key name as a plain map, such as `{'query': 'query', ...}`, for
+  /// tools that read requests without importing dio_graphql.
+  Map<String, String> toMap() => {
+    'query': query,
+    'operationName': operationName,
+    'variables': variables,
+    'data': data,
+    'errors': errors,
+    'extensions': extensions,
+    'operations': operations,
+    'map': map,
+    'errorCode': errorCode,
+    'filePrefix': filePrefix,
+    'fileSuffix': fileSuffix,
+  };
+
   /// The request body for one operation.
   Map<String, dynamic> request({
     required String document,

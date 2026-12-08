@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.4.0
+  dio_graphql: ^1.5.0
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.4.0
+  dio_graphql_generator: ^1.5.0
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -361,7 +361,9 @@ a whole API or for one operation:
 dio_graphql adds nothing to your Dio. Each request carries its operation
 name and type, whether it has uploads, and its `GqlKeys` in
 `RequestOptions.extra` (see `GqlExtra`), so your interceptors can log, retry
-or refresh tokens per operation.
+or refresh tokens per operation. The key names are also there as a plain
+`Map<String, String>` under `'gql.keyNames'`, for debug tools that do not
+import dio_graphql.
 
 `GqlInterceptor` is an abstract interceptor that reads those for you:
 

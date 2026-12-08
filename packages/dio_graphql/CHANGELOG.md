@@ -1,3 +1,11 @@
+## 1.5.0
+
+* Requests carry their key names as a plain `Map<String, String>` in
+  `RequestOptions.extra` under `GqlExtra.keyNames` (`'gql.keyNames'`), so
+  debug tools can read the body, custom keys included, without importing
+  dio_graphql.
+* `GqlKeys.toMap()` returns every key name as a map.
+
 ## 1.4.0
 
 * `GqlMethod.query` sends queries with the HTTP `QUERY` method: the body

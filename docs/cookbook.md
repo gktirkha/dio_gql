@@ -368,6 +368,12 @@ dio.interceptors.add(InterceptorsWrapper(
 ));
 ```
 
+Every `extra` key is a plain string (`'gql.operationName'`,
+`'gql.operationType'`, `'gql.hasUploads'`, `'gql.retries'`), and
+`'gql.keyNames'` holds the request's key names as a `Map<String, String>`
+(`GqlKeys.toMap()`). Debug tools and other packages can read a request,
+custom keys included, without depending on dio_graphql.
+
 The generated documents are also available as constants on the generated
 class (`_Api.getUserDocument`), handy for debugging.
 

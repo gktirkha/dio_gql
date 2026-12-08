@@ -1,3 +1,7 @@
+## 1.5.0
+
+* Requires dio_graphql 1.5.0.
+
 ## 1.4.0
 
 * Requires dio_graphql 1.4.0.
