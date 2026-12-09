@@ -82,7 +82,7 @@ browsers send them without a CORS preflight. Check that your server accepts
 the type: graphql-yoga, for example, answers `text/plain` with 415.
 Subscriptions and GET queries have no body and ignore the content type.
 
-## Queries over GET or QUERY
+## HTTP methods and where the request goes
 
 Queries are POSTed by default. To let HTTP caches and CDNs store them, send
 them with GET instead: the document, operation name and JSON-encoded
@@ -100,13 +100,13 @@ abstract class ProductApi {
   @Query('search', method: GqlMethod.post)           // long input, POST
   Future<List<Product>> search(String text);
 
-  @Mutation('addProduct')                            // always POST
+  @Mutation('addProduct')                            // POST
   Future<Product> addProduct(ProductInput input);
 }
 ```
 
-Mutations and subscriptions never use GET, and a GET query with a
-`GqlUpload` parameter fails the build. GET requests carry the preflight
+A GET request in the URL cannot carry a `GqlUpload`; that fails the
+build. GET requests carry the preflight
 headers, like uploads do (see [File uploads](#file-uploads)). Long documents can exceed
 URL limits, so prefer GET for small, cacheable queries.
 
@@ -115,9 +115,57 @@ cacheable like GET, with the request in the body like POST, so long
 documents, any content type and file uploads all work. Use it once your
 server and every proxy in between accept it.
 
-To change the default for every API in a package, set `query_method` in
-`build.yaml`. `@GraphQLApi(queryMethod:)` and a query's own `method` still
-win:
+Every standard method is available, for queries and mutations alike;
+dio_graphql does not judge what your server expects. POST is the default.
+
+| `GqlMethod` | Request by default |
+|---|---|
+| `post` (default), `put`, `patch`, `delete`, `query`, `options` | body |
+| `get`, `head` | URL |
+
+A `HEAD` response has no body, so it only decodes if an interceptor
+resolves it. Mutations pick their method the same way as queries:
+
+```dart
+@GraphQLApi(mutationMethod: GqlMethod.put)
+abstract class CartApi {
+  factory CartApi(Dio dio, {String? baseUrl}) = _CartApi;
+
+  @Mutation('addItem')                               // PUT
+  Future<Cart> addItem(String sku);
+
+  @Mutation('removeItem', method: GqlMethod.delete)  // DELETE
+  Future<Cart> removeItem(String sku);
+}
+```
+
+### URL or body: `inUrl`
+
+Some servers want a body with GET, or query parameters with POST. `inUrl`
+decides, whatever the method: `true` puts the document, operation name and
+variables in the URL, `false` sends a body. Unset, the method decides as in
+the table. File uploads need a body, so an upload in the URL fails the
+build.
+
+```dart
+@GraphQLApi(queryMethod: GqlMethod.get, inUrl: false)   // GET with a body
+abstract class LegacyApi {
+  factory LegacyApi(Dio dio, {String? baseUrl}) = _LegacyApi;
+
+  @Query('products')                                     // GET, body
+  Future<List<Product>> products();
+
+  @Query('ping', inUrl: true)                            // GET, URL
+  Future<bool> ping();
+}
+```
+
+### Defaults in `build.yaml`
+
+To change the defaults for every API in a package, set `query_method`,
+`mutation_method` and `in_url` in `build.yaml`. `@GraphQLApi(queryMethod:)`
+/ `(mutationMethod:)` / `(inUrl:)` and an operation's own `method` and
+`inUrl` still win:
 
 ```yaml
 targets:
@@ -125,7 +173,9 @@ targets:
     builders:
       dio_graphql_generator:
         options:
-          query_method: get # post (default), get or query
+          query_method: get       # any GqlMethod name; default post
+          mutation_method: put    # any GqlMethod name; default post
+          in_url: false           # unset: GET and HEAD use the URL
 ```
 
 ## Interceptors for GraphQL: `GqlInterceptor`

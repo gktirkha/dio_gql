@@ -297,14 +297,16 @@ abstract final class GqlRuntime {
 
   /// Sends one operation through [dio] and decodes the response.
   ///
-  /// With [GqlMethod.get], a query goes in the URL instead of the body; it
-  /// cannot be a mutation or send file uploads. [GqlMethod.query] sends the
-  /// body as POST does, under the HTTP `QUERY` method; queries only.
+  /// Any [method] works for any operation. [inUrl] puts the document,
+  /// operation name and variables in the URL instead of the body; when
+  /// `null` it follows [GqlMethod.sendsBody] (URL for GET and HEAD, body for
+  /// the rest). File uploads need a body.
   ///
   /// [contentType] picks the body: a [GqlContentType.multipart] type sends a
   /// multipart request, even without files; any other type sends the JSON
   /// request with that content type. When `null`, the request is JSON, or
-  /// multipart when it has files. GET requests have no body and ignore it.
+  /// multipart when it has files. Requests in the URL have no body and
+  /// ignore it.
   static Future<GqlRawResult> execute(
     Dio dio, {
     required String? baseUrl,
@@ -321,21 +323,22 @@ abstract final class GqlRuntime {
     Map<String, String> preflightHeaders = defaultPreflightHeaders,
     GqlKeys keys = const GqlKeys(),
     GqlMethod method = GqlMethod.post,
+    bool? inUrl,
     String? contentType,
   }) async {
     final extracted = extractUploads(variables, root: keys.variables);
     final hasUploads = extracted.files.isNotEmpty;
-    final isGet = method == GqlMethod.get;
-    if (method != GqlMethod.post && operationType != 'query') {
-      throw ArgumentError('Only queries can be sent with ${method.httpName}.');
-    }
-    if (isGet && hasUploads) {
-      throw ArgumentError('GET requests cannot send file uploads.');
+    final urlOnly = inUrl ?? !method.sendsBody;
+    if (urlOnly && hasUploads) {
+      throw ArgumentError(
+        'File uploads need a body; this ${method.httpName} request puts '
+        'everything in the URL. Pass `inUrl: false`.',
+      );
     }
     final type =
         contentType ??
         (hasUploads ? GqlContentType.multipart : GqlContentType.json);
-    final isMultipart = !isGet && GqlContentType.isMultipart(type);
+    final isMultipart = !urlOnly && GqlContentType.isMultipart(type);
     if (hasUploads && !isMultipart) {
       throw ArgumentError(
         'File uploads need a multipart content type, not "$type".',
@@ -351,7 +354,7 @@ abstract final class GqlRuntime {
     // CSRF protection (such as Apollo's) rejects GET requests and bodies a
     // browser sends without a CORS preflight (multipart, text/plain) unless
     // a header forces one.
-    if ((isGet || GqlContentType.isSimple(type)) && uploadPreflightHeader) {
+    if ((urlOnly || GqlContentType.isSimple(type)) && uploadPreflightHeader) {
       for (final MapEntry(:key, :value) in preflightHeaders.entries) {
         final name = key.toLowerCase();
         if (!requestHeaders.keys.any((k) => k.toLowerCase() == name)) {
@@ -364,7 +367,7 @@ abstract final class GqlRuntime {
       method: method.httpName,
       headers: requestHeaders,
       // FormData sets its own multipart type with the boundary.
-      contentType: isGet || isMultipart ? null : type,
+      contentType: urlOnly || isMultipart ? null : type,
       responseType: ResponseType.json,
       extra: {
         ...?extra,
@@ -379,7 +382,7 @@ abstract final class GqlRuntime {
     var requestOptions = options.compose(
       dio.options,
       '',
-      data: isGet
+      data: urlOnly
           ? null
           : isMultipart
           ? buildMultipartBody(payload, extracted.files, keys: keys)
@@ -388,7 +391,7 @@ abstract final class GqlRuntime {
           : Transformer.isJsonMimeType(type)
           ? payload
           : jsonEncode(payload),
-      queryParameters: isGet
+      queryParameters: urlOnly
           ? {
               keys.query: document,
               keys.operationName: ?operationName,

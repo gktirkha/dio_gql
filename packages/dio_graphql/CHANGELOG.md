@@ -1,3 +1,19 @@
+## 1.6.0
+
+* `GqlMethod` has every standard HTTP method: `put`, `patch`, `delete`,
+  `head` and `options` join `post`, `get` and `query`. `get` and `head` put
+  the query in the URL; the others send a body.
+* No method restrictions: any method works for any operation, mutations
+  over GET included. New `@Mutation(method:)` and
+  `@GraphQLApi(mutationMethod:)`. POST stays the default everywhere.
+* `inUrl` (on `@GraphQLApi`, `@Query`, `@Mutation` and
+  `GqlRuntime.execute`) picks URL or body whatever the method, such as a
+  body with GET (`inUrl: false`) or a POST in the URL (`inUrl: true`).
+  When unset, GET and HEAD use the URL and the rest a body, as before.
+  Only file uploads in the URL are refused, since they need a body.
+* `GqlMethod.sendsBody`: whether a method uses a body by default.
+* An exhaustive `switch` over `GqlMethod` in your code needs the new cases.
+
 ## 1.5.0
 
 * Requests carry their key names as a plain `Map<String, String>` in

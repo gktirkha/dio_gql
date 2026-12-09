@@ -18,7 +18,8 @@ import 'type_helper.dart';
 /// Generates implementations for classes annotated with [GraphQLApi].
 class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
   /// Creates the generator from builder [options]:
-  /// `upload_scalar`, `scalars`, `recursion_depth` and `query_method`.
+  /// `upload_scalar`, `scalars`, `recursion_depth`, `query_method` and
+  /// `mutation_method`.
   GraphQLApiGenerator([BuilderOptions? options])
     : uploadScalar = options?.config['upload_scalar'] as String? ?? 'Upload',
       scalars = {
@@ -27,22 +28,38 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
           '${e.key}': '${e.value}',
       },
       recursionDepth = options?.config['recursion_depth'] as int? ?? 0,
-      queryMethod = _queryMethodOption(options?.config['query_method']),
+      queryMethod = _methodOption(options?.config, 'query_method'),
+      mutationMethod = _methodOption(options?.config, 'mutation_method'),
+      inUrl = options?.config['in_url'] as bool?,
       super(inPackage: 'dio_graphql');
 
-  static String _queryMethodOption(Object? value) {
+  static String _methodOption(Map<String, dynamic>? config, String option) {
+    final value = config?[option];
     final name = (value as String? ?? 'post').toLowerCase();
     if (!_methods.contains(name)) {
       throw ArgumentError.value(
         value,
-        'query_method',
+        option,
         'Must be one of ${_methods.join(', ')}',
       );
     }
     return name;
   }
 
-  static const _methods = ['post', 'get', 'query'];
+  /// Every `GqlMethod` name.
+  static const _methods = [
+    'post',
+    'get',
+    'query',
+    'put',
+    'patch',
+    'delete',
+    'head',
+    'options',
+  ];
+
+  /// Methods that put the request in the URL by default, with no body.
+  static const _urlMethods = ['get', 'head'];
 
   /// GraphQL scalar name for `GqlUpload` variables.
   final String uploadScalar;
@@ -53,9 +70,19 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
   /// Default recursion depth for recursive model fields.
   final int recursionDepth;
 
-  /// Default HTTP method for queries (`GqlMethod` name): `post`, `get` or
-  /// `query`. `@GraphQLApi(queryMethod:)` and `@Query(method:)` override it.
+  /// Default HTTP method for queries, a `GqlMethod` name (`post` unless
+  /// set). `@GraphQLApi(queryMethod:)` and `@Query(method:)` override it.
   final String queryMethod;
+
+  /// Default HTTP method for mutations, a `GqlMethod` name (`post` unless
+  /// set). `@GraphQLApi(mutationMethod:)` and `@Mutation(method:)` override
+  /// it.
+  final String mutationMethod;
+
+  /// Default for whether requests go in the URL (`true`) or the body
+  /// (`false`); `null` lets the method decide. `@GraphQLApi(inUrl:)` and
+  /// an operation's `inUrl` override it.
+  final bool? inUrl;
 
   @override
   Future<String> generateForAnnotatedElement(
@@ -91,8 +118,11 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       annotation.peek('preflightHeaders')?.objectValue,
     );
     final apiKeys = annotation.peek('keys')?.objectValue;
-    final apiMethod =
+    final apiQueryMethod =
         _methodName(annotation.peek('queryMethod')) ?? queryMethod;
+    final apiMutationMethod =
+        _methodName(annotation.peek('mutationMethod')) ?? mutationMethod;
+    final apiInUrl = annotation.peek('inUrl')?.boolValue ?? inUrl;
     final apiContentType = annotation.peek('contentType')?.stringValue;
     final apiAdapter = annotation.peek('callAdapter')?.typeValue;
     final apiOnRunner = annotation.peek('parseOnRunner')?.boolValue ?? false;
@@ -106,7 +136,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
               m,
               types,
               buildStep,
-              apiMethod: apiMethod,
+              apiQueryMethod: apiQueryMethod,
+              apiMutationMethod: apiMutationMethod,
+              apiInUrl: apiInUrl,
               apiContentType: apiContentType,
               apiAdapter: apiAdapter,
               apiOnRunner: apiOnRunner,
@@ -247,7 +279,9 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     MethodElement m,
     TypeHelper types,
     BuildStep buildStep, {
-    required String apiMethod,
+    required String apiQueryMethod,
+    required String apiMutationMethod,
+    required bool? apiInUrl,
     required String? apiContentType,
     required DartType? apiAdapter,
     required bool apiOnRunner,
@@ -397,17 +431,25 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       }
     }
 
-    // Queries: the query's own `method`, else `@GraphQLApi(queryMethod:)`,
-    // else the `query_method` build option. Others always POST.
-    final method = opType == 'query'
-        ? _methodName(op.peek('method')) ?? apiMethod
-        : 'post';
-    if (method == 'get') {
+    // The operation's own `method`, else `@GraphQLApi(queryMethod:)` /
+    // `(mutationMethod:)`, else the `query_method` / `mutation_method` build
+    // option. Subscriptions use their transport, not an HTTP method.
+    final method = switch (opType) {
+      'query' => _methodName(op.peek('method')) ?? apiQueryMethod,
+      'mutation' => _methodName(op.peek('method')) ?? apiMutationMethod,
+      _ => 'post',
+    };
+    // URL or body: the operation's own `inUrl`, else `@GraphQLApi(inUrl:)`,
+    // else the `in_url` build option, else the method decides at runtime.
+    final inUrl = isSubscription
+        ? null
+        : op.peek('inUrl')?.boolValue ?? apiInUrl;
+    if (!isSubscription && (inUrl ?? _urlMethods.contains(method))) {
       for (final v in variables) {
         if (TypeHelper.containsUpload(v.param.type)) {
           throw InvalidGenerationSource(
-            'GET queries cannot send file uploads. Use '
-            '`method: GqlMethod.post` on this query.',
+            'File uploads need a body, but this ${method.toUpperCase()} '
+            'request goes in the URL. Use `inUrl: false` or another method.',
             element: v.param,
           );
         }
@@ -441,6 +483,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }) => _Plan(
       opType: opType,
       method: method,
+      inUrl: inUrl,
       contentType: contentType,
       operationName: operationName,
       document: document,
@@ -882,6 +925,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     if (plan.method != 'post') {
       body.writeln('method: GqlMethod.${plan.method},');
     }
+    if (plan.inUrl != null) body.writeln('inUrl: ${plan.inUrl},');
     if (plan.contentType case final type?) {
       body.writeln('contentType: ${_dartString(type)},');
     }
@@ -1021,6 +1065,7 @@ class _Plan {
   _Plan({
     required this.opType,
     required this.method,
+    required this.inUrl,
     required this.contentType,
     required this.operationName,
     required this.document,
@@ -1039,8 +1084,11 @@ class _Plan {
 
   final String opType;
 
-  /// `GqlMethod` name: `post`, `get` or `query`.
+  /// `GqlMethod` name, such as `post`, `get` or `query`.
   final String method;
+
+  /// Whether the request goes in the URL; `null` lets the method decide.
+  final bool? inUrl;
   final String? contentType;
   final String? operationName;
   final String document;

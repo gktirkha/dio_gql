@@ -26,6 +26,8 @@ class GraphQLApi {
     this.preflightHeaders,
     this.keys,
     this.queryMethod,
+    this.mutationMethod,
+    this.inUrl,
     this.contentType,
     this.callAdapter,
     this.parseOnRunner,
@@ -49,13 +51,23 @@ class GraphQLApi {
   /// An operation's own `keys` win.
   final GqlKeys? keys;
 
-  /// HTTP method for every query: [GqlMethod.post], [GqlMethod.get], which
-  /// sends the query in the URL so caches and CDNs can store it, or
-  /// [GqlMethod.query], which sends the body under the HTTP `QUERY` method.
-  /// A query's own `method` wins. When unset, the generator's `query_method`
-  /// build option applies (default `post`). Mutations and subscriptions
-  /// always use POST, and GET queries cannot send file uploads.
+  /// HTTP method for every query, any [GqlMethod]. [GqlMethod.get] sends
+  /// the query in the URL by default, so caches and CDNs can store it. A
+  /// query's own `method` wins. When unset, the generator's `query_method`
+  /// build option applies (default `post`).
   final GqlMethod? queryMethod;
+
+  /// HTTP method for every mutation, any [GqlMethod]. A mutation's own
+  /// `method` wins. When unset, the generator's `mutation_method` build
+  /// option applies (default `post`).
+  final GqlMethod? mutationMethod;
+
+  /// Whether every query and mutation goes in the URL (`true`) or the body
+  /// (`false`), whatever its method: `false` sends a body with `GET`, for
+  /// example. An operation's own `inUrl` wins. When unset, the method
+  /// decides: the URL for GET and HEAD, the body for the rest. Requests in
+  /// the URL cannot send file uploads.
+  final bool? inUrl;
 
   /// Content type of every query and mutation, such as
   /// [GqlContentType.multipart]; an operation's own `contentType` wins.
@@ -133,6 +145,7 @@ class Query extends GraphQLOperation {
     super.name,
     super.keys,
     this.method,
+    this.inUrl,
     super.contentType,
     super.parseOnRunner,
   }) : super._();
@@ -144,6 +157,7 @@ class Query extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     this.method,
+    this.inUrl,
     String? contentType,
     bool? parseOnRunner,
   }) : super._(
@@ -162,6 +176,7 @@ class Query extends GraphQLOperation {
     String? name,
     GqlKeys? keys,
     this.method,
+    this.inUrl,
     String? contentType,
     bool? parseOnRunner,
   }) : super._(
@@ -173,12 +188,14 @@ class Query extends GraphQLOperation {
          parseOnRunner: parseOnRunner,
        );
 
-  /// HTTP method for this query. Overrides `@GraphQLApi(queryMethod:)` and
-  /// the `query_method` build option (default [GqlMethod.post]).
-  /// [GqlMethod.get] sends the query in the URL and cannot be used with file
-  /// uploads; [GqlMethod.query] sends the body under the HTTP `QUERY`
-  /// method.
+  /// HTTP method for this query, any [GqlMethod]. Overrides
+  /// `@GraphQLApi(queryMethod:)` and the `query_method` build option
+  /// (default [GqlMethod.post]).
   final GqlMethod? method;
+
+  /// Whether this query goes in the URL or the body. Overrides
+  /// `@GraphQLApi(inUrl:)`; see there.
+  final bool? inUrl;
 }
 
 /// A GraphQL mutation. See [Query] for the options.
@@ -188,6 +205,8 @@ class Mutation extends GraphQLOperation {
     String super.field, {
     super.name,
     super.keys,
+    this.method,
+    this.inUrl,
     super.contentType,
     super.parseOnRunner,
   }) : super._();
@@ -198,6 +217,8 @@ class Mutation extends GraphQLOperation {
     String? field,
     String? name,
     GqlKeys? keys,
+    this.method,
+    this.inUrl,
     String? contentType,
     bool? parseOnRunner,
   }) : super._(
@@ -215,6 +236,8 @@ class Mutation extends GraphQLOperation {
     String? field,
     String? name,
     GqlKeys? keys,
+    this.method,
+    this.inUrl,
     String? contentType,
     bool? parseOnRunner,
   }) : super._(
@@ -225,6 +248,15 @@ class Mutation extends GraphQLOperation {
          contentType: contentType,
          parseOnRunner: parseOnRunner,
        );
+
+  /// HTTP method for this mutation, any [GqlMethod]. Overrides
+  /// `@GraphQLApi(mutationMethod:)` and the `mutation_method` build option
+  /// (default [GqlMethod.post]).
+  final GqlMethod? method;
+
+  /// Whether this mutation goes in the URL or the body. Overrides
+  /// `@GraphQLApi(inUrl:)`; see there.
+  final bool? inUrl;
 }
 
 /// A GraphQL subscription. The method must return a `Stream`.

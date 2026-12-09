@@ -14,12 +14,12 @@ the full guide.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.5.0
+  dio_graphql: ^1.6.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.5.0
+  dio_graphql_generator: ^1.6.0
   json_serializable: ^6.15.2
 ```
 
@@ -80,10 +80,18 @@ targets:
           # Default depth for recursive fields without @GqlRecursion.
           # Default: 0 (a recursive model without it is a build error).
           recursion_depth: 0
-          # Default HTTP method for queries: post, get or query (HTTP QUERY).
-          # @GraphQLApi(queryMethod:) and @Query(method:) override it.
-          # Default: post. Mutations and subscriptions always POST.
+          # Default HTTP method for queries and for mutations: post, get,
+          # query (HTTP QUERY), put, patch, delete, head or options.
+          # @GraphQLApi(queryMethod: / mutationMethod:) and an operation's
+          # own method override them. Default: post. Subscriptions use
+          # their transport.
           query_method: post
+          mutation_method: post
+          # true: every request in the URL; false: every request in the
+          # body (a body with GET, for example). Unset: GET and HEAD use
+          # the URL, the rest a body. @GraphQLApi(inUrl:) and an
+          # operation's inUrl override it.
+          # in_url: false
 ```
 
 ## Build-time checks

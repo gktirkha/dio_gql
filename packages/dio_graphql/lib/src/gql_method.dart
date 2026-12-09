@@ -1,22 +1,45 @@
-/// The HTTP method for a GraphQL query.
+/// The HTTP method for a GraphQL query or mutation.
 ///
-/// The GraphQL over HTTP spec allows queries over `GET`, with the document,
-/// operation name and variables in the URL. Caches and CDNs can then store
-/// the response. Mutations and subscriptions always use `POST`.
+/// Any method works for any operation; dio_graphql does not judge. By
+/// default [get] and [head] put the request in the URL (the GraphQL over
+/// HTTP spec allows queries over `GET`, so caches and CDNs can store the
+/// response) and every other method sends a body, like [post]. `inUrl`
+/// overrides that, for example to send a body with `GET`. Subscriptions use
+/// their `SubscriptionTransport`, not HTTP methods.
 enum GqlMethod {
   /// A JSON (or multipart) body. Works for every operation.
   post,
 
-  /// URL parameters and no body. Queries without file uploads only.
+  /// URL parameters and no body, unless `inUrl: false`.
   get,
 
   /// HTTP `QUERY`: a safe, idempotent request with a body, like `GET` for
   /// caches but with the request in the body like `POST`, so long
-  /// documents and file uploads fit. Queries only. From the IETF draft
+  /// documents and file uploads fit. From the IETF draft
   /// "The HTTP QUERY Method"; use it once your server and every proxy in
   /// between accept it.
-  query;
+  query,
 
-  /// The method's name on the wire: `POST`, `GET` or `QUERY`.
+  /// HTTP `PUT`, with a body like [post].
+  put,
+
+  /// HTTP `PATCH`, with a body like [post].
+  patch,
+
+  /// HTTP `DELETE`, with a body like [post].
+  delete,
+
+  /// HTTP `HEAD`: URL parameters like [get]. The response has no body, so
+  /// decoding fails unless an interceptor resolves it.
+  head,
+
+  /// HTTP `OPTIONS`, with a body like [post].
+  options;
+
+  /// The method's name on the wire, such as `POST`, `GET` or `QUERY`.
   String get httpName => name.toUpperCase();
+
+  /// Whether the request has a body by default. [get] and [head] put the
+  /// request in the URL instead; `inUrl` overrides this.
+  bool get sendsBody => this != get && this != head;
 }

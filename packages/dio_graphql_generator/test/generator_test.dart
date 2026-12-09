@@ -871,7 +871,7 @@ abstract class Api {
 ''');
       expect(
         r.errors.join('\n'),
-        contains('GET queries cannot send file uploads'),
+        contains('File uploads need a body, but this GET request'),
       );
     });
 
@@ -930,10 +930,166 @@ abstract class Api {
       },
     );
 
+    test('mutations: own method, then API, then build option', () async {
+      const api = '''
+@GraphQLApi(mutationMethod: GqlMethod.put)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('addTag')
+  Future<Tag> addTag(String name);
+
+  @Mutation('removeTag', method: GqlMethod.delete)
+  Future<Tag> removeTag(String name);
+
+  @Query('tags')
+  Future<List<Tag>> tags();
+}
+''';
+      final r = await generate(api, config: {'mutation_method': 'patch'});
+      expect(r.errors, isEmpty);
+      expect('method: GqlMethod.put,'.allMatches(r.output!).length, 1);
+      expect('method: GqlMethod.delete,'.allMatches(r.output!).length, 1);
+      expect(r.output, isNot(contains('GqlMethod.patch')));
+
+      final fromOption = await generate(
+        api.replaceFirst('(mutationMethod: GqlMethod.put)', '()'),
+        config: {'mutation_method': 'patch'},
+      );
+      expect(fromOption.errors, isEmpty);
+      expect(
+        'method: GqlMethod.patch,'.allMatches(fromOption.output!).length,
+        1,
+      );
+    });
+
+    test('a mutation can use QUERY', () async {
+      final r = await generate(
+        '''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('addTag', method: GqlMethod.query)
+  Future<Tag> addTag(String name);
+}
+''',
+        config: {'mutation_method': 'put'},
+      );
+      expect(r.errors, isEmpty);
+      expect(r.output, contains('method: GqlMethod.query,'));
+      expect(
+        GraphQLApiGenerator(const BuilderOptions({'mutation_method': 'query'}))
+            .mutationMethod,
+        'query',
+      );
+    });
+
+    test('a mutation can use any method, GET included', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('addTag', method: GqlMethod.get)
+  Future<Tag> addTag(String name);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(r.output, contains('method: GqlMethod.get,'));
+      expect(r.output, isNot(contains('inUrl:')));
+    });
+
+    test('inUrl: operation, then API, then build option', () async {
+      const api = '''
+@GraphQLApi(inUrl: false)
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('scan', method: GqlMethod.get)
+  Future<Tag> scan(GqlUpload file);
+
+  @Query('tags', inUrl: true)
+  Future<List<Tag>> tags();
+
+  @Mutation('addTag')
+  Future<Tag> addTag(String name);
+}
+''';
+      final r = await generate(api, config: {'in_url': true});
+      expect(r.errors, isEmpty);
+      // `scan` and `addTag` follow the API; `tags` sets its own.
+      expect('inUrl: false,'.allMatches(r.output!).length, 2);
+      expect('inUrl: true,'.allMatches(r.output!).length, 1);
+
+      final fromOption = await generate(
+        api
+            .replaceFirst('@GraphQLApi(inUrl: false)', '@GraphQLApi()')
+            .replaceFirst('GqlUpload file', 'String name'),
+        config: {'in_url': true},
+      );
+      expect(fromOption.errors, isEmpty);
+      expect('inUrl: true,'.allMatches(fromOption.output!).length, 3);
+    });
+
+    test('an upload in the URL fails the build', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Mutation('scan', inUrl: true)
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(r.errors.join('\n'), contains('File uploads need a body'));
+    });
+
+    test('HEAD with an upload fails the build', () async {
+      final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio, {String? baseUrl}) = _Api;
+
+  @Query('scan', method: GqlMethod.head)
+  Future<Tag> scan(GqlUpload file);
+}
+''');
+      expect(
+        r.errors.join('\n'),
+        contains('File uploads need a body, but this HEAD request'),
+      );
+    });
+
+    test('mutation_method build option is validated', () {
+      expect(
+        () => GraphQLApiGenerator(
+          const BuilderOptions({'mutation_method': 'fetch'}),
+        ),
+        throwsArgumentError,
+      );
+      expect(
+        GraphQLApiGenerator(const BuilderOptions({'mutation_method': 'get'}))
+            .mutationMethod,
+        'get',
+      );
+      expect(
+        GraphQLApiGenerator(const BuilderOptions({'mutation_method': 'DELETE'}))
+            .mutationMethod,
+        'delete',
+      );
+      expect(
+        GraphQLApiGenerator(const BuilderOptions({'query_method': 'options'}))
+            .queryMethod,
+        'options',
+      );
+    });
+
     test('query_method build option is validated', () {
       expect(
-        () =>
-            GraphQLApiGenerator(const BuilderOptions({'query_method': 'put'})),
+        () => GraphQLApiGenerator(
+          const BuilderOptions({'query_method': 'fetch'}),
+        ),
         throwsArgumentError,
       );
       expect(

@@ -1,3 +1,16 @@
+## 1.6.0
+
+* Requires dio_graphql 1.6.0.
+* Any `GqlMethod` for any query or mutation, via `@Query(method:)`,
+  `@Mutation(method:)`, `@GraphQLApi(queryMethod:)` and
+  `@GraphQLApi(mutationMethod:)`. POST stays the default.
+* Supports `inUrl` on `@GraphQLApi`, `@Query` and `@Mutation`.
+* Build options: `query_method` accepts every method name; new
+  `mutation_method` and `in_url` set the defaults. Annotations override
+  them.
+* File uploads in a request that goes in the URL fail the build, with
+  `inUrl: false` as the fix.
+
 ## 1.5.0
 
 * Requires dio_graphql 1.5.0.

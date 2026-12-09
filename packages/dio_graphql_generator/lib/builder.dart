@@ -13,7 +13,9 @@ import 'src/graphql_api_generator.dart';
 ///   `Upload`).
 /// - `scalars`: Dart type name → GraphQL scalar name.
 /// - `recursion_depth`: default depth for recursive fields (default `0`).
-/// - `query_method`: default HTTP method for queries: `post` (default),
-///   `get` or `query`.
+/// - `query_method`, `mutation_method`: default HTTP method for queries and
+///   for mutations, any `GqlMethod` name (default `post`).
+/// - `in_url`: `true` sends requests in the URL, `false` in the body;
+///   unset lets the method decide (URL for GET and HEAD).
 Builder dioGraphqlBuilder(BuilderOptions options) =>
     SharedPartBuilder([GraphQLApiGenerator(options)], 'dio_graphql');

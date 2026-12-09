@@ -241,8 +241,10 @@ void main() {
       );
     });
 
-    test('rejects mutations and uploads', () {
-      expect(() => get(operationType: 'mutation'), throwsArgumentError);
+    test('sends mutations too, but not uploads in the URL', () async {
+      await get(operationType: 'mutation');
+      expect(adapter.requests.single.method, 'GET');
+      adapter.requests.clear();
       expect(
         () => get(
           variables: {
@@ -294,14 +296,116 @@ void main() {
       expect(req.contentType, startsWith('multipart/form-data'));
     });
 
-    test('rejects mutations and subscriptions', () {
-      expect(() => query(operationType: 'mutation'), throwsArgumentError);
-      expect(() => query(operationType: 'subscription'), throwsArgumentError);
-      expect(adapter.requests, isEmpty);
+    test('sends mutations too', () async {
+      await query(operationType: 'mutation');
+      expect(adapter.requests.single.method, 'QUERY');
+      expect(jsonDecode(adapter.bodies.single)['operationName'], 'GetUser');
     });
 
     test('httpName', () {
-      expect(GqlMethod.values.map((m) => m.httpName), ['POST', 'GET', 'QUERY']);
+      expect(GqlMethod.values.map((m) => m.httpName), [
+        'POST',
+        'GET',
+        'QUERY',
+        'PUT',
+        'PATCH',
+        'DELETE',
+        'HEAD',
+        'OPTIONS',
+      ]);
+    });
+  });
+
+  group('other methods', () {
+    Future<GqlRawResult> send(
+      GqlMethod method, {
+      String operationType = 'mutation',
+    }) => GqlRuntime.execute(
+      dio,
+      baseUrl: null,
+      document: 'mutation M { m }',
+      operationName: 'M',
+      operationType: operationType,
+      variables: {'id': '1'},
+      method: method,
+    );
+
+    for (final method in [GqlMethod.put, GqlMethod.patch, GqlMethod.delete]) {
+      test('${method.httpName} sends a body, for mutations too', () async {
+        await send(method);
+        final req = adapter.requests.single;
+        expect(req.method, method.httpName);
+        expect(jsonDecode(adapter.bodies.single)['variables'], {'id': '1'});
+      });
+    }
+
+    test('HEAD puts the query in the URL', () async {
+      await send(GqlMethod.head, operationType: 'query');
+      final req = adapter.requests.single;
+      expect(req.method, 'HEAD');
+      expect(req.uri.queryParameters['operationName'], 'M');
+    });
+
+    test('OPTIONS sends a body', () async {
+      await send(GqlMethod.options, operationType: 'query');
+      expect(adapter.requests.single.method, 'OPTIONS');
+      expect(jsonDecode(adapter.bodies.single)['operationName'], 'M');
+    });
+
+    test('every method works for mutations', () async {
+      for (final method in GqlMethod.values) {
+        await send(method);
+      }
+      expect(adapter.requests.map((r) => r.method), [
+        for (final m in GqlMethod.values) m.httpName,
+      ]);
+    });
+
+    test('sendsBody', () {
+      expect(GqlMethod.values.where((m) => !m.sendsBody), [
+        GqlMethod.get,
+        GqlMethod.head,
+      ]);
+    });
+
+    test('inUrl: false sends a body with GET', () async {
+      await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'query GetUser { user { id } }',
+        operationName: 'GetUser',
+        operationType: 'query',
+        variables: {
+          'id': '1',
+          'file': GqlUpload.fromBytes([1], filename: 'a'),
+        },
+        method: GqlMethod.get,
+        inUrl: false,
+      );
+      final req = adapter.requests.single;
+      expect(req.method, 'GET');
+      expect(req.uri.queryParameters, isEmpty);
+      expect(req.contentType, startsWith('multipart/form-data'));
+    });
+
+    test('inUrl: true puts a POST in the URL', () async {
+      await GqlRuntime.execute(
+        dio,
+        baseUrl: null,
+        document: 'query Q { q }',
+        operationName: 'Q',
+        operationType: 'query',
+        variables: {'id': '1'},
+        inUrl: true,
+      );
+      final req = adapter.requests.single;
+      expect(req.method, 'POST');
+      expect(req.uri.queryParameters, {
+        'query': 'query Q { q }',
+        'operationName': 'Q',
+        'variables': '{"id":"1"}',
+      });
+      expect(adapter.bodies.single, isEmpty);
     });
   });
 
