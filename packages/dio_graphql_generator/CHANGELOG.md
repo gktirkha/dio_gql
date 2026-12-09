@@ -1,6 +1,8 @@
 ## 1.6.0
 
 * Requires dio_graphql 1.6.0.
+* Allows `build` 4 (`>=4.0.4 <6.0.0`), so it resolves next to
+  generators that still pin `build ^4`, such as injectable_generator.
 * Any `GqlMethod` for any query or mutation, via `@Query(method:)`,
   `@Mutation(method:)`, `@GraphQLApi(queryMethod:)` and
   `@GraphQLApi(mutationMethod:)`. POST stays the default.
