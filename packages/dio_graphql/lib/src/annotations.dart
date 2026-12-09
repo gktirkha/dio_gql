@@ -326,7 +326,7 @@ class Subscription extends GraphQLOperation {
 /// ```
 class Arg {
   /// Creates an [Arg] annotation.
-  const Arg({this.name, this.type, this.path});
+  const Arg({this.name, this.type, this.path, this.ignore = false});
 
   /// Argument name. Defaults to the parameter name. Without [path] it is
   /// also the variable name; with [path] the variable is the parameter name.
@@ -341,6 +341,12 @@ class Arg {
   /// Dotted path of the nested field that takes this argument, such as
   /// `posts` or `posts.comments`.
   final String? path;
+
+  /// Leaves this parameter out of the operation: it becomes no variable and
+  /// no argument, and the generated method simply does not use it. Useful
+  /// for parameters that only the caller needs, such as an interface
+  /// signature the method must match.
+  final bool ignore;
 }
 
 /// Static arguments for a model field.

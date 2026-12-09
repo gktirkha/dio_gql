@@ -387,6 +387,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       } else {
         final arg = argChecker.firstAnnotationOf(p);
         final argReader = arg == null ? null : ConstantReader(arg);
+        if (argReader?.peek('ignore')?.boolValue ?? false) continue;
         final path = argReader?.peek('path')?.stringValue;
         final argName = argReader?.peek('name')?.stringValue ?? name;
         final varName = path == null ? argName : name;

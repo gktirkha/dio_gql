@@ -1,3 +1,9 @@
+## 1.6.1
+
+* Requires dio_graphql 1.6.1.
+* Supports `@Arg(ignore: true)`: the parameter becomes no variable or
+  argument.
+
 ## 1.6.0
 
 * Requires dio_graphql 1.6.0.

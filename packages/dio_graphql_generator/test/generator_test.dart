@@ -1742,4 +1742,30 @@ abstract class Api {
       ),
     );
   });
+
+  test('@Arg(ignore: true) leaves the parameter out', () async {
+    final r = await generate('''
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('tags')
+  Future<List<Tag>> tags(
+    @Arg(type: 'ID') String id,
+    @Arg(ignore: true) String localOnly,
+    @Arg(ignore: true, name: 'bad name') int? other,
+  );
+
+  @Mutation('scan')
+  Future<Tag> scan(@Arg(ignore: true) GqlUpload file);
+}
+''');
+    expect(r.errors, isEmpty);
+    final out = r.output!;
+    expect(out, contains(r'query Tags($id: ID!)'));
+    expect(out, contains(r'tags(id: $id)'));
+    expect(out, contains("<String, dynamic>{'id': id}"));
+    expect(out, contains('mutation Scan {'));
+    expect(out, isNot(contains("'file'")));
+  });
 }

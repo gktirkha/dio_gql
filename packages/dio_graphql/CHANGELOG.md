@@ -1,3 +1,7 @@
+## 1.6.1
+
+* `@Arg(ignore: true)` leaves a parameter out of the query or mutation.
+
 ## 1.6.0
 
 * `GqlMethod` has every standard HTTP method: `put`, `patch`, `delete`,

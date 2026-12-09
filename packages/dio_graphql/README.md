@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.6.0
+  dio_graphql: ^1.6.1
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.6.0
+  dio_graphql_generator: ^1.6.1
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -157,10 +157,12 @@ Future<List<Post>> posts(
   @Arg(name: 'first') int? limit,         // posts(first: $first)
   @Arg(path: 'comments', name: 'first') int? commentLimit, // comments(first: $commentLimit)
   @EpochConverter() DateTime? since,      // a JsonConverter converts the value
+  @Arg(ignore: true) bool? fromCache,     // not part of the query at all
 });
 ```
 
-Optional parameters left `null` are not sent. Map custom scalars with the
+Optional parameters left `null` are not sent. `@Arg(ignore: true)` keeps a
+parameter out of the operation, for parameters only your code uses. Map custom scalars with the
 generator's `scalars` option.
 
 ## Shaping the query
