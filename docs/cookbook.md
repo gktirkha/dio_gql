@@ -160,6 +160,17 @@ abstract class LegacyApi {
 }
 ```
 
+**On the web**, browsers decide what goes out, not Dio:
+
+- A `GET` or `HEAD` request never carries a body: `XMLHttpRequest`, which
+  Dio uses on the web, drops it, so `inUrl: false` with GET reaches the
+  server empty. Use POST (or another method) for a body on the web.
+- Methods other than `GET`, `HEAD` and `POST` (`PUT`, `PATCH`, `DELETE`,
+  `QUERY`, `OPTIONS`) need a CORS preflight, so a server on another origin
+  must list them in `Access-Control-Allow-Methods`.
+- Most GraphQL servers (Apollo, graphql-yoga) only accept GET and POST;
+  route other methods to them yourself, as the demo server does.
+
 ### Defaults in `build.yaml`
 
 To change the defaults for every API in a package, set `query_method`,

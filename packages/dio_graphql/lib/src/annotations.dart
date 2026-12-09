@@ -66,7 +66,9 @@ class GraphQLApi {
   /// (`false`), whatever its method: `false` sends a body with `GET`, for
   /// example. An operation's own `inUrl` wins. When unset, the method
   /// decides: the URL for GET and HEAD, the body for the rest. Requests in
-  /// the URL cannot send file uploads.
+  /// the URL cannot send file uploads. On the web, browsers drop the body
+  /// of GET and HEAD requests, so `false` with those only works off the
+  /// web.
   final bool? inUrl;
 
   /// Content type of every query and mutation, such as

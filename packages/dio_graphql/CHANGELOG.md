@@ -10,7 +10,8 @@
   `GqlRuntime.execute`) picks URL or body whatever the method, such as a
   body with GET (`inUrl: false`) or a POST in the URL (`inUrl: true`).
   When unset, GET and HEAD use the URL and the rest a body, as before.
-  Only file uploads in the URL are refused, since they need a body.
+  Only file uploads in the URL are refused, since they need a body. On
+  the web, browsers drop GET and HEAD bodies.
 * `GqlMethod.sendsBody`: whether a method uses a body by default.
 * An exhaustive `switch` over `GqlMethod` in your code needs the new cases.
 

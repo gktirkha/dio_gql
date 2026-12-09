@@ -4,8 +4,9 @@
 /// default [get] and [head] put the request in the URL (the GraphQL over
 /// HTTP spec allows queries over `GET`, so caches and CDNs can store the
 /// response) and every other method sends a body, like [post]. `inUrl`
-/// overrides that, for example to send a body with `GET`. Subscriptions use
-/// their `SubscriptionTransport`, not HTTP methods.
+/// overrides that, for example to send a body with `GET` (not on the web,
+/// where browsers drop it). Subscriptions use their `SubscriptionTransport`,
+/// not HTTP methods.
 enum GqlMethod {
   /// A JSON (or multipart) body. Works for every operation.
   post,

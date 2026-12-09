@@ -356,7 +356,8 @@ a whole API or for one operation:
   with the request in the body like POST. `put`, `patch`, `delete`, `head`
   and `options` are there too, for queries and mutations alike; POST is the
   default. `inUrl` sends the request in the URL or the body whatever the
-  method (a body with GET, for example). Set the defaults for every API with
+  method (a body with GET, for example, though browsers drop it on the
+  web). Set the defaults for every API with
   the generator's `query_method`, `mutation_method` and `in_url` build
   options.
 
