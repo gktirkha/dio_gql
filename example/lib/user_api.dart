@@ -46,6 +46,15 @@ abstract class UserApi {
   @Mutation('uploadAvatar')
   Future<User> uploadAvatar(@Arg(type: 'ID') String userId, GqlUpload file);
 
+  /// Two root fields in one request: `user(id:)` and `users(first:)`.
+  /// `@Arg(path:)` picks the root field; a parameter without one goes to
+  /// every root field.
+  @Query.roots()
+  Future<Dashboard> dashboard(
+    @Arg(path: 'user', type: 'ID') String id, {
+    @Arg(path: 'users') int? first,
+  });
+
   @Query.document(r'''
     query Me {
       me: viewer { id name role }

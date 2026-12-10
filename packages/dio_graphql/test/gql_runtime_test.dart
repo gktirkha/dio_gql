@@ -113,6 +113,60 @@ void main() {
     expect(result.unwrap('user', (j) => j, nullable: true), isNull);
   });
 
+  test('a null field parses all of data (roots)', () async {
+    adapter.body = {
+      'data': {
+        'home': {'name': 'h'},
+        'flat': {'name': 'f'},
+      },
+    };
+    final result = await run();
+    expect(result.unwrap(null, (j) => j, nullable: false), {
+      'home': {'name': 'h'},
+      'flat': {'name': 'f'},
+    });
+    expect(
+      (await result.unwrapAsync(null, (j) => j, nullable: false)),
+      containsPair('flat', {'name': 'f'}),
+    );
+    expect(result.toResponse(null, (j) => j).data, isA<Map<String, dynamic>>());
+  });
+
+  test('a null field with no data throws, or is null when nullable', () async {
+    adapter.body = {'data': null};
+    final result = await run();
+    expect(
+      () => result.unwrap(null, (j) => j, nullable: false),
+      throwsA(
+        isA<GraphQLException>().having(
+          (e) => e.errors.single.message,
+          'message',
+          'No data returned.',
+        ),
+      ),
+    );
+    expect(result.unwrap(null, (j) => j, nullable: true), isNull);
+  });
+
+  test('a null field reports an empty field to the error logger', () async {
+    adapter.body = {
+      'data': {'home': 1},
+    };
+    final result = await run();
+    final logger = _RecordingLogger();
+    expect(
+      () => result.unwrap(
+        null,
+        (j) => throw const FormatException('bad'),
+        nullable: false,
+        errorLogger: logger,
+      ),
+      throwsFormatException,
+    );
+    expect(logger.contexts.single.field, '');
+    expect(logger.contexts.single.json, {'home': 1});
+  });
+
   test('400 with GraphQL body becomes GraphQL errors', () async {
     adapter
       ..status = 400
@@ -735,4 +789,13 @@ class _Input {
   _Input(this.cover);
   final GqlUpload cover;
   Map<String, dynamic> toJson() => {'title': 't', 'cover': cover};
+}
+
+class _RecordingLogger implements ParseErrorLogger {
+  final contexts = <GqlParseContext>[];
+
+  @override
+  void logError(Object error, StackTrace stackTrace, GqlParseContext context) {
+    contexts.add(context);
+  }
 }

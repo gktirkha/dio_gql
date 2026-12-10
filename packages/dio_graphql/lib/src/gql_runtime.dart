@@ -96,11 +96,20 @@ class GqlRawResult {
     dioException: dioException,
   );
 
+  /// The root [field] of [data], or all of [data] when [field] is `null`
+  /// (operations that select several root fields, `@Query.roots`).
+  Object? _valueOf(String? field) => field == null ? data : data?[field];
+
+  static String _missing(String? field) => field == null
+      ? 'No data returned.'
+      : 'No data returned for non-nullable "$field".';
+
   /// Returns the root [field] parsed with [convert], or throws a
   /// [GraphQLException] if there are errors or a non-nullable result is
-  /// missing.
+  /// missing. A `null` [field] parses all of `data`, for operations that
+  /// select several root fields.
   T unwrap<T>(
-    String field,
+    String? field,
     T Function(Object? json) convert, {
     required bool nullable,
     ParseErrorLogger? errorLogger,
@@ -108,11 +117,9 @@ class GqlRawResult {
     String operationType = 'query',
   }) {
     if (errors.isNotEmpty) throw _exception(errors);
-    final value = data?[field];
+    final value = _valueOf(field);
     if (value == null && !nullable) {
-      throw _exception([
-        GraphQLError(message: 'No data returned for non-nullable "$field".'),
-      ]);
+      throw _exception([GraphQLError(message: _missing(field))]);
     }
     return _parse(
       value,
@@ -128,7 +135,7 @@ class GqlRawResult {
   T _parse<T>(
     Object? value,
     T Function(Object? json) convert,
-    String field,
+    String? field,
     ParseErrorLogger? errorLogger,
     String? operationName,
     String operationType,
@@ -143,7 +150,7 @@ class GqlRawResult {
         GqlParseContext(
           operationType: operationType,
           operationName: operationName,
-          field: field,
+          field: field ?? '',
           json: value,
           response: response,
         ),
@@ -157,7 +164,7 @@ class GqlRawResult {
   /// goes to the runner. [convert] must be sendable to wherever the runner
   /// runs it: generated code passes a static method.
   Future<T> unwrapAsync<T>(
-    String field,
+    String? field,
     T Function(Object? json) convert, {
     required bool nullable,
     GqlParseRunner? parseRunner,
@@ -176,11 +183,9 @@ class GqlRawResult {
       );
     }
     if (errors.isNotEmpty) throw _exception(errors);
-    final value = data?[field];
+    final value = _valueOf(field);
     if (value == null && !nullable) {
-      throw _exception([
-        GraphQLError(message: 'No data returned for non-nullable "$field".'),
-      ]);
+      throw _exception([GraphQLError(message: _missing(field))]);
     }
     return _parseOn(
       parseRunner,
@@ -195,7 +200,7 @@ class GqlRawResult {
 
   /// Like [toResponse], but parses with [parseRunner] when one is given.
   Future<GqlResponse<T>> toResponseAsync<T>(
-    String field,
+    String? field,
     T Function(Object? json) convert, {
     GqlParseRunner? parseRunner,
     ParseErrorLogger? errorLogger,
@@ -211,7 +216,7 @@ class GqlRawResult {
         operationType: operationType,
       );
     }
-    final value = data?[field];
+    final value = _valueOf(field);
     return GqlResponse<T>(
       data: value == null
           ? null
@@ -234,7 +239,7 @@ class GqlRawResult {
     GqlParseRunner runner,
     Object? value,
     T Function(Object? json) convert,
-    String field,
+    String? field,
     ParseErrorLogger? errorLogger,
     String? operationName,
     String operationType,
@@ -248,7 +253,7 @@ class GqlRawResult {
         GqlParseContext(
           operationType: operationType,
           operationName: operationName,
-          field: field,
+          field: field ?? '',
           json: value,
           response: response,
         ),
@@ -264,13 +269,13 @@ class GqlRawResult {
 
   /// Wraps the result in a [GqlResponse], keeping errors and partial data.
   GqlResponse<T> toResponse<T>(
-    String field,
+    String? field,
     T Function(Object? json) convert, {
     ParseErrorLogger? errorLogger,
     String? operationName,
     String operationType = 'query',
   }) {
-    final value = data?[field];
+    final value = _valueOf(field);
     return GqlResponse<T>(
       data: value == null
           ? null

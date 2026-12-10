@@ -1,3 +1,13 @@
+## 1.6.3
+
+* `@Query.roots()` and `@Mutation.roots()` select several root fields in
+  one operation: one per field of the return model, which is parsed from
+  all of `data`. A parameter goes to every root field unless
+  `@Arg(path:)` names one.
+* `GqlRawResult.unwrap`, `unwrapAsync`, `toResponse` and `toResponseAsync`
+  take a `null` field to parse all of `data`; `GqlParseContext.field` is
+  empty then.
+
 ## 1.6.2
 
 * `@Arg(required: true | false)` sets whether the variable is non-null

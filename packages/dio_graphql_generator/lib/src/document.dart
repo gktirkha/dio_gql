@@ -87,9 +87,9 @@ class OperationNode {
     required this.type,
     required this.name,
     required this.variables,
-    required this.root,
+    required List<SelectionNode> selections,
     this.fragments = const [],
-  });
+  }) : selections = List.unmodifiable(selections);
 
   /// `query`, `mutation` or `subscription`.
   final String type;
@@ -100,8 +100,8 @@ class OperationNode {
   /// Variable definitions.
   final List<VariableNode> variables;
 
-  /// The single root field.
-  final FieldNode root;
+  /// The root fields: one, or several with `@Query.roots`.
+  final List<SelectionNode> selections;
 
   /// Named fragments used by the selection.
   final List<FragmentDefinitionNode> fragments;
@@ -115,7 +115,9 @@ class OperationNode {
       out.write(')');
     }
     out.write(' {\n');
-    _printSelection(out, root, 1);
+    for (final s in selections) {
+      _printSelection(out, s, 1);
+    }
     out.write('}');
     for (final f in fragments) {
       out.write('\n\nfragment ${f.name} on ${f.typeCondition} {\n');

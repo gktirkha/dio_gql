@@ -75,3 +75,15 @@ Map<String, dynamic> _$UpdateUserInputToJson(_UpdateUserInput instance) =>
       'name': instance.name,
       'role': _$RoleEnumMap[instance.role],
     };
+
+_Dashboard _$DashboardFromJson(Map<String, dynamic> json) => _Dashboard(
+  user: User.fromJson(json['user'] as Map<String, dynamic>),
+  users:
+      (json['users'] as List<dynamic>?)
+          ?.map((e) => User.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
+);
+
+Map<String, dynamic> _$DashboardToJson(_Dashboard instance) =>
+    <String, dynamic>{'user': instance.user, 'users': instance.users};

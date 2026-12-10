@@ -1,3 +1,11 @@
+## 1.6.3
+
+* Requires dio_graphql 1.6.3.
+* Supports `@Query.roots()` and `@Mutation.roots()`: one root field per
+  field of the return model, with parameters on every root field unless
+  `@Arg(path:)` picks one. The build fails for a list, scalar, fragment,
+  union or field-less return type.
+
 ## 1.6.2
 
 * Requires dio_graphql 1.6.2.

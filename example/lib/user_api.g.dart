@@ -150,6 +150,37 @@ class _UserApi implements UserApi {
   }
 }''';
 
+  /// GraphQL document sent by [dashboard].
+  static const String dashboardDocument =
+      r'''query Dashboard($id: ID!, $first: Int) {
+  user(id: $id) {
+    id
+    name
+    email
+    avatar_url
+    role
+    posts {
+      id
+      title
+      created_at
+      tags
+    }
+  }
+  users(first: $first) {
+    id
+    name
+    email
+    avatar_url
+    role
+    posts {
+      id
+      title
+      created_at
+      tags
+    }
+  }
+}''';
+
   /// GraphQL document sent by [me].
   static const String meDocument = r'''query Me {
   me: viewer { id name role }
@@ -380,6 +411,27 @@ fragment UserFields on User {
       errorLogger: errorLogger,
       operationName: 'UploadAvatar',
       operationType: 'mutation',
+    );
+  }
+
+  @override
+  Future<Dashboard> dashboard(String id, {int? first}) async {
+    final _variables = <String, dynamic>{'id': id, 'first': ?first};
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: dashboardDocument,
+      operationName: 'Dashboard',
+      operationType: 'query',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      null,
+      (json) => Dashboard.fromJson(json as Map<String, dynamic>),
+      nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'Dashboard',
+      operationType: 'query',
     );
   }
 

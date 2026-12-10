@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.6.2
+  dio_graphql: ^1.6.3
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.6.2
+  dio_graphql_generator: ^1.6.3
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -193,9 +193,49 @@ abstract class User with _$User {
   inline fragment per case.
 - **Named fragments:** `@GqlFragment(on: 'User')` on a model selects it as a
   reusable `...UserFields` fragment.
+- **Several root fields:** `@Query.roots()` (or `@Mutation.roots()`) selects
+  one root field per field of the return model and parses all of `data`
+  into it, so one request fetches them all. See
+  [Several root fields](#several-root-fields).
 - **Hand-written documents:** `@Query.document('query { ... }')` or
   `@Query.file('lib/graphql/search.graphql')`, checked at build time. The
   return type still parses the response.
+
+## Several root fields
+
+GraphQL can fetch several root fields in one operation. Make a model whose
+fields are the root fields, and use `@Query.roots()`:
+
+```dart
+@freezed
+abstract class HomeAndFlat with _$HomeAndFlat {
+  const factory HomeAndFlat({required Home home, Flat? flat}) = _HomeAndFlat;
+  factory HomeAndFlat.fromJson(Map<String, dynamic> json) =>
+      _$HomeAndFlatFromJson(json);
+}
+
+@Query.roots()
+Future<HomeAndFlat> homeAndFlat(String q);
+```
+
+```graphql
+query HomeAndFlat($q: String!) {
+  home(q: $q) { ... }
+  flat(q: $q) { ... }
+}
+```
+
+- A parameter without `@Arg(path:)` goes to every root field, as `q` does
+  here. `@Arg(path: 'home')` sends it to `home` only; longer paths reach
+  nested fields.
+- `@GqlAlias`, `@GqlArgs`, `@GqlInclude` and `@GqlSkipIf` on the model's
+  fields work on the root fields, so the same field can be selected twice:
+  `@GqlAlias('user') @GqlArgs({'id': '1'}) User first`.
+- The return type must be a model class: not a list, scalar,
+  `@GqlFragment` or union. `GqlResponse<HomeAndFlat>` keeps partial data
+  and errors, as usual.
+- `@Mutation.roots()` runs the root fields one after another, as the spec
+  says for mutations. Subscriptions allow one root field only.
 
 ## File uploads
 

@@ -481,7 +481,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     _Plan plan({
       required String? operationName,
       required String document,
-      required String field,
+      required String? field,
     }) => _Plan(
       opType: opType,
       method: method,
@@ -557,6 +557,19 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       );
     }
 
+    if (op.peek('roots')?.boolValue ?? false) {
+      return _rootsPlan(
+        m,
+        types,
+        opType,
+        opName,
+        kind,
+        resultType,
+        variables,
+        plan,
+      );
+    }
+
     final field = op.read('field').stringValue;
     if (!isGraphQLName(field)) {
       throw InvalidGenerationSource(
@@ -609,10 +622,105 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             ),
           ),
       ],
-      root: root,
+      selections: [root],
       fragments: ctx.fragments.values.toList(),
     ).print();
     return plan(operationName: opName, document: document, field: field);
+  }
+
+  /// `@Query.roots` / `@Mutation.roots`: one root field per field of the
+  /// return model, all of `data` parsed into it.
+  _Plan _rootsPlan(
+    MethodElement m,
+    TypeHelper types,
+    String opType,
+    String opName,
+    _ResultKind kind,
+    DartType? resultType,
+    List<_Variable> variables,
+    _Plan Function({
+      required String? operationName,
+      required String document,
+      required String? field,
+    })
+    plan,
+  ) {
+    final roots = opType == 'mutation' ? '@Mutation.roots' : '@Query.roots';
+    if (kind == _ResultKind.none || resultType == null) {
+      throw InvalidGenerationSource(
+        '$roots needs a model to return: its fields are the root fields.',
+        element: m,
+      );
+    }
+    if (!isGraphQLName(opName)) {
+      throw InvalidGenerationSource(
+        '`$opName` is not a valid operation name.',
+        element: m,
+      );
+    }
+    final shapeError = InvalidGenerationSource(
+      '$roots must return a model class whose fields are the root fields, '
+      'not `${resultType.getDisplayString()}`: no list, scalar, '
+      '@GqlFragment or union.',
+      element: m,
+    );
+    if (TypeHelper.iterableElement(resultType) != null) throw shapeError;
+    final ctx = SelectionContext();
+    final selections = types.selectionFor(
+      resultType,
+      m,
+      ctx,
+      trail: const ['data'],
+    );
+    if (selections == null || selections.any((s) => s is! FieldNode)) {
+      throw shapeError;
+    }
+    if (selections.isEmpty) {
+      throw InvalidGenerationSource(
+        '$roots: `${resultType.getDisplayString()}` has no fields to select '
+        'as root fields.',
+        element: m,
+      );
+    }
+    final rootFields = selections.cast<FieldNode>();
+    // Paths start at `data`, so their first key is a root field.
+    final data = FieldNode('data', children: selections);
+    for (final v in variables) {
+      final path = v.path;
+      if (path != null) {
+        _findPath(data, path, m, v.param).arguments[v.argName] = '\$${v.name}';
+      } else if (!ctx.usedVariables.contains(v.name)) {
+        for (final root in rootFields) {
+          root.arguments[v.argName] = '\$${v.name}';
+        }
+      }
+    }
+    for (final used in ctx.usedVariables) {
+      if (!variables.any((v) => v.name == used)) {
+        throw InvalidGenerationSource(
+          'The result uses the variable `\$$used` (from @GqlInclude, '
+          '@GqlSkipIf or GqlVar), but the method has no parameter for it.',
+          element: m,
+        );
+      }
+    }
+    final document = OperationNode(
+      type: opType,
+      name: opName,
+      variables: [
+        for (final v in variables)
+          VariableNode(
+            v.name,
+            TypeHelper.withRequired(
+              v.type ?? types.parameterType(v.param),
+              v.required,
+            ),
+          ),
+      ],
+      selections: selections,
+      fragments: ctx.fragments.values.toList(),
+    ).print();
+    return plan(operationName: opName, document: document, field: null);
   }
 
   /// Finds the field at a dotted [path] of response keys below [root].
@@ -725,7 +833,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
     }
     body.writeln('};');
 
-    final field = _dartString(plan.field);
+    final field = plan.field == null ? 'null' : _dartString(plan.field!);
     final t = plan.resultType;
     final operationName = plan.operationName == null
         ? 'null'
@@ -1111,7 +1219,9 @@ class _Plan {
   final String? contentType;
   final String? operationName;
   final String document;
-  final String field;
+
+  /// The root field to unwrap, or `null` to parse all of `data`.
+  final String? field;
   final _ResultKind kind;
   final DartType? resultType;
   final List<_Variable> variables;

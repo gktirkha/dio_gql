@@ -18,7 +18,8 @@ class GqlParseContext {
   /// The operation name, such as `GetUser`.
   final String? operationName;
 
-  /// The root field being parsed, such as `user`.
+  /// The root field being parsed, such as `user`. Empty when the operation
+  /// parses all of `data` (`@Query.roots`, `@Mutation.roots`).
   final String field;
 
   /// The value of [field] that failed to parse.

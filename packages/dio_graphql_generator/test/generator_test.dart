@@ -1810,4 +1810,147 @@ abstract class Api {
     expect(out, isNot(contains("'q': ?q")));
     expect(out, contains("'first': ?first"));
   });
+
+  group('@Query.roots', () {
+    const rootModels = '''
+class HomeAndFlat {
+  HomeAndFlat(this.home, this.flat, this.count);
+  factory HomeAndFlat.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final Tag home;
+  final Tag? flat;
+  final int count;
+}
+''';
+
+    test('selects one root field per model field', () async {
+      final r = await generate('''
+$rootModels
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query.roots()
+  Future<HomeAndFlat> homeAndFlat(String q);
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(
+        out,
+        contains(r'''
+query HomeAndFlat($q: String!) {
+  home(q: $q) {
+    name
+  }
+  flat(q: $q) {
+    name
+  }
+  count(q: $q)
+}'''),
+      );
+      expect(out, contains('_result.unwrap(\n'));
+      expect(out, contains('null,'));
+      expect(out, contains('HomeAndFlat.fromJson('));
+    });
+
+    test('path, alias and static args on root fields', () async {
+      final r = await generate('''
+class Pair {
+  Pair(this.first, this.second);
+  factory Pair.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  @GqlAlias('tag')
+  @GqlArgs({'name': 'a'})
+  final Tag first;
+  @GqlAlias('tag')
+  final Tag? second;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query.roots(name: 'TwoTags')
+  Future<Pair> pair(@Arg(path: 'second', name: 'name') String secondName);
+}
+''');
+      expect(r.errors, isEmpty);
+      expect(
+        r.output,
+        contains(r'''
+query TwoTags($secondName: String!) {
+  first: tag(name: "a") {
+    name
+  }
+  second: tag(name: $secondName) {
+    name
+  }
+}'''),
+      );
+    });
+
+    test('mutation and GqlResponse', () async {
+      final r = await generate('''
+$rootModels
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Mutation.roots()
+  Future<GqlResponse<HomeAndFlat>> both(@Arg(path: 'home') String q);
+}
+''');
+      expect(r.errors, isEmpty);
+      final out = r.output!;
+      expect(
+        out,
+        contains(r'''
+mutation Both($q: String!) {
+  home(q: $q) {
+    name
+  }
+  flat {
+    name
+  }
+  count
+}'''),
+      );
+      expect(out, contains('_result.toResponse(\n'));
+    });
+
+    for (final (what, ret, error) in [
+      ('void', 'Future<void>', 'needs a model to return'),
+      ('a list', 'Future<List<Tag>>', 'must return a model class'),
+      ('a scalar', 'Future<String>', 'must return a model class'),
+      ('a model without fields', 'Future<Empty>', 'has no fields'),
+      ('a fragment', 'Future<Frag>', 'must return a model class'),
+    ]) {
+      test('rejects $what', () async {
+        final r = await generate('''
+class Empty {
+  Empty();
+  factory Empty.fromJson(Map<String, dynamic> json) => Empty();
+}
+
+@GqlFragment(on: 'Query')
+class Frag {
+  Frag(this.tag);
+  factory Frag.fromJson(Map<String, dynamic> json) =>
+      throw UnimplementedError();
+  final Tag tag;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query.roots()
+  $ret roots();
+}
+''');
+        expect(r.errors.join('\n'), contains(error));
+      });
+    }
+  });
 }

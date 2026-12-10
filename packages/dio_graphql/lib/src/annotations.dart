@@ -99,12 +99,14 @@ abstract class GraphQLOperation {
     this.keys,
     this.contentType,
     this.parseOnRunner,
+    this.roots = false,
   });
 
   /// The root field to select, and to unwrap from `data`.
   ///
   /// With [document] or [file], this only picks the field to unwrap. It can
-  /// be omitted when the document selects exactly one root field.
+  /// be omitted when the document selects exactly one root field. `null`
+  /// with [roots].
   final String? field;
 
   /// Operation name. Defaults to the method name in PascalCase
@@ -134,6 +136,11 @@ abstract class GraphQLOperation {
   /// `@GraphQLApi(parseOnRunner:)`. Worth it for large results only: the
   /// JSON and the parsed models are copied between isolates.
   final bool? parseOnRunner;
+
+  /// Whether the operation selects several root fields, one per field of
+  /// the return model, and parses all of `data` into it. Set by
+  /// `Query.roots` and `Mutation.roots`.
+  final bool roots;
 }
 
 /// A GraphQL query.
@@ -151,6 +158,39 @@ class Query extends GraphQLOperation {
     super.contentType,
     super.parseOnRunner,
   }) : super._();
+
+  /// Generates a query whose root fields are the fields of the return
+  /// model, and parses all of `data` into that model:
+  ///
+  /// ```dart
+  /// @freezed
+  /// abstract class HomeAndFlat with _$HomeAndFlat {
+  ///   const factory HomeAndFlat({required Home home, Flat? flat}) =
+  ///       _HomeAndFlat;
+  ///   factory HomeAndFlat.fromJson(Map<String, dynamic> json) =>
+  ///       _$HomeAndFlatFromJson(json);
+  /// }
+  ///
+  /// @Query.roots()
+  /// Future<HomeAndFlat> homeAndFlat(String q);
+  /// // query HomeAndFlat($q: String!) {
+  /// //   home(q: $q) { … }
+  /// //   flat(q: $q) { … }
+  /// // }
+  /// ```
+  ///
+  /// A parameter without `@Arg(path:)` is passed to every root field;
+  /// `@Arg(path: 'home')` passes it to `home` only, and longer paths reach
+  /// nested fields. `@GqlAlias`, `@GqlArgs`, `@GqlInclude` and `@GqlSkipIf`
+  /// on the model's fields apply to the root fields.
+  const Query.roots({
+    super.name,
+    super.keys,
+    this.method,
+    this.inUrl,
+    super.contentType,
+    super.parseOnRunner,
+  }) : super._(null, roots: true);
 
   /// Uses a hand-written [document].
   const Query.document(
@@ -212,6 +252,17 @@ class Mutation extends GraphQLOperation {
     super.contentType,
     super.parseOnRunner,
   }) : super._();
+
+  /// Generates a mutation whose root fields are the fields of the return
+  /// model, run in order by the server. See [Query.roots].
+  const Mutation.roots({
+    super.name,
+    super.keys,
+    this.method,
+    this.inUrl,
+    super.contentType,
+    super.parseOnRunner,
+  }) : super._(null, roots: true);
 
   /// Uses a hand-written [document].
   const Mutation.document(

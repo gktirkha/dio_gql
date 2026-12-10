@@ -14,12 +14,12 @@ the full guide.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.6.2
+  dio_graphql: ^1.6.3
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.6.2
+  dio_graphql_generator: ^1.6.3
   json_serializable: ^6.15.2
 ```
 
@@ -116,6 +116,8 @@ failing at runtime:
   fit
 - hand-written documents with syntax errors, the wrong operation type,
   undeclared variables or an unknown root field
+- `@Query.roots` / `@Mutation.roots` methods that return a list, scalar,
+  fragment, union or model without fields
 
 ## Links
 

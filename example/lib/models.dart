@@ -60,3 +60,14 @@ abstract class UpdateUserInput with _$UpdateUserInput {
   factory UpdateUserInput.fromJson(Map<String, dynamic> json) =>
       _$UpdateUserInputFromJson(json);
 }
+
+/// What [UserApi.dashboard] returns: each field is a root field of the
+/// query, so one request fetches both.
+@freezed
+abstract class Dashboard with _$Dashboard {
+  const factory Dashboard({required User user, @Default([]) List<User> users}) =
+      _Dashboard;
+
+  factory Dashboard.fromJson(Map<String, dynamic> json) =>
+      _$DashboardFromJson(json);
+}

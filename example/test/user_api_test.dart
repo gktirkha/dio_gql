@@ -73,6 +73,26 @@ query GetUser(\$id: ID!) {
     expect(user.posts.single.createdAt, DateTime.utc(2026, 1, 2, 3, 4, 5));
   });
 
+  test('@Query.roots fetches several root fields in one request', () async {
+    adapter.body = {
+      'data': {
+        'user': _userJson,
+        'users': [_userJson],
+      },
+    };
+    final dashboard = await api.dashboard('1', first: 5);
+
+    expect(dashboard.user.name, 'Ada');
+    expect(dashboard.users.single.posts.single.id, 'p1');
+    final body = sentJson();
+    expect(body['operationName'], 'Dashboard');
+    expect(body['variables'], {'id': '1', 'first': 5});
+    final query = body['query'] as String;
+    expect(query, startsWith(r'query Dashboard($id: ID!, $first: Int) {'));
+    expect(query, contains(r'  user(id: $id) {'));
+    expect(query, contains(r'  users(first: $first) {'));
+  });
+
   test('factory baseUrl overrides annotation baseUrl', () async {
     await UserApi(dio, baseUrl: 'https://other/gql').getUser('1');
     expect(adapter.requests.single.uri.toString(), 'https://other/gql');
