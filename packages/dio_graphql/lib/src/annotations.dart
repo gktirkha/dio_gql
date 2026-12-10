@@ -326,7 +326,13 @@ class Subscription extends GraphQLOperation {
 /// ```
 class Arg {
   /// Creates an [Arg] annotation.
-  const Arg({this.name, this.type, this.path, this.ignore = false});
+  const Arg({
+    this.name,
+    this.type,
+    this.path,
+    this.ignore = false,
+    this.required,
+  });
 
   /// Argument name. Defaults to the parameter name. Without [path] it is
   /// also the variable name; with [path] the variable is the parameter name.
@@ -335,7 +341,8 @@ class Arg {
   /// GraphQL type, such as `ID` or `[ID]`. Defaults to a type inferred
   /// from the Dart type. Write it without `!`: it is added where the Dart
   /// type is non-nullable, so `@Arg(type: 'ID') String id` is `ID!` and
-  /// `String? id` is `ID`. A `!` you write is kept.
+  /// `String? id` is `ID`. A `!` you write is kept, unless [required] says
+  /// otherwise.
   final String? type;
 
   /// Dotted path of the nested field that takes this argument, such as
@@ -347,6 +354,24 @@ class Arg {
   /// for parameters that only the caller needs, such as an interface
   /// signature the method must match.
   final bool ignore;
+
+  /// Whether the variable is non-null (`!`) in the operation, whatever the
+  /// Dart type says. Leave it `null` (the default) to follow the Dart type:
+  /// `String` is `String!`, `String?` is `String`.
+  ///
+  /// Use it when the method's signature and the schema disagree, such as an
+  /// interface that requires a parameter the server takes as optional:
+  ///
+  /// ```dart
+  /// @Query('search')
+  /// Future<List<User>> search(@Arg(required: false) String q); // $q: String
+  /// ```
+  ///
+  /// It sets only the outer `!`: list items keep theirs, and it wins over a
+  /// `!` written in [type]. With `required: true` on a nullable parameter,
+  /// passing `null` leaves the variable out and the server rejects the
+  /// request.
+  final bool? required;
 }
 
 /// Static arguments for a model field.

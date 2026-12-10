@@ -1768,4 +1768,46 @@ abstract class Api {
     expect(out, contains('mutation Scan {'));
     expect(out, isNot(contains("'file'")));
   });
+
+  test('@Arg(required:) sets the outer ! whatever the Dart type', () async {
+    final r = await generate('''
+class Shelf {
+  Shelf(this.tags);
+  factory Shelf.fromJson(Map<String, dynamic> json) => throw UnimplementedError();
+  final List<Tag> tags;
+}
+
+@GraphQLApi()
+abstract class Api {
+  factory Api(Dio dio) = _Api;
+
+  @Query('shelves')
+  Future<List<Shelf>> shelves(
+    @Arg(required: false) String q,
+    @Arg(required: true) int? first,
+    @Arg(type: 'ID!', required: false) String id,
+    @Arg(type: '[ID]', required: false) List<String> ids,
+    @Arg(required: false) List<String> names,
+    @Arg(path: 'tags', name: 'first', required: false) int limit,
+    @Arg(required: null) String plain,
+    bool flag,
+  );
+}
+''');
+    expect(r.errors, isEmpty);
+    final out = r.output!;
+    expect(
+      out,
+      contains(
+        r'query Shelves($q: String, $first: Int!, $id: ID, $ids: [ID!], '
+        r'$names: [String!], $limit: Int, $plain: String!, $flag: Boolean!)',
+      ),
+    );
+    expect(out, contains(r'tags(first: $limit)'));
+    // The Dart type still decides how the value is sent: a non-nullable
+    // parameter is always sent, a nullable one is left out when null.
+    expect(out, contains("'q': q,"));
+    expect(out, isNot(contains("'q': ?q")));
+    expect(out, contains("'first': ?first"));
+  });
 }

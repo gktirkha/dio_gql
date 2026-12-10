@@ -1,3 +1,9 @@
+## 1.6.2
+
+* Requires dio_graphql 1.6.2.
+* Supports `@Arg(required:)`: it sets the variable's outer `!`, over the
+  Dart type and a `!` written in `type:`. List items keep theirs.
+
 ## 1.6.1
 
 * Requires dio_graphql 1.6.1.

@@ -21,13 +21,13 @@ the model you return is the selection set.
 ```yaml
 dependencies:
   dio: ^5.11.1
-  dio_graphql: ^1.6.1
+  dio_graphql: ^1.6.2
   freezed_annotation: ^3.1.0
   json_annotation: ^4.12.0
 
 dev_dependencies:
   build_runner: ^2.17.1
-  dio_graphql_generator: ^1.6.1
+  dio_graphql_generator: ^1.6.2
   freezed: ^4.0.3
   json_serializable: ^6.15.2
 ```
@@ -158,12 +158,16 @@ Future<List<Post>> posts(
   @Arg(path: 'comments', name: 'first') int? commentLimit, // comments(first: $commentLimit)
   @EpochConverter() DateTime? since,      // a JsonConverter converts the value
   @Arg(ignore: true) bool? fromCache,     // not part of the query at all
+  @Arg(required: false) required String sort, // $sort: String: required in Dart, optional in the query
 });
 ```
 
 Optional parameters left `null` are not sent. `@Arg(ignore: true)` keeps a
-parameter out of the operation, for parameters only your code uses. Map custom scalars with the
-generator's `scalars` option.
+parameter out of the operation, for parameters only your code uses.
+`@Arg(required: true | false)` sets the variable's `!` when the Dart
+signature and the schema disagree, such as an interface that requires a
+parameter the server takes as optional; without it, the Dart type decides.
+Map custom scalars with the generator's `scalars` option.
 
 ## Shaping the query
 

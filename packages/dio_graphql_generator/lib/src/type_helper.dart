@@ -623,6 +623,18 @@ class TypeHelper {
     return nonNull ? '$core!' : core;
   }
 
+  /// [type] with its outer `!` set by [required] (`@Arg(required:)`):
+  /// added for `true`, removed for `false`, unchanged for `null`. Inner list
+  /// levels keep theirs.
+  static String withRequired(String type, bool? required) {
+    if (required == null) return type;
+    var core = type.trim();
+    if (core.endsWith('!')) {
+      core = core.substring(0, core.length - 1).trimRight();
+    }
+    return required ? '$core!' : core;
+  }
+
   /// GraphQL type for a variable of Dart type [t].
   String graphQLType(DartType t, Element blame) {
     final suffix = isNullable(t) ? '' : '!';

@@ -1,6 +1,6 @@
 name: dio_graphql
 description: Retrofit-style typed GraphQL client for Dio. Generates GraphQL operations from your json_serializable / freezed models.
-version: 1.6.1
+version: 1.6.2
 repository: https://github.com/gktirkha/dio_gql
 resolution: workspace
 

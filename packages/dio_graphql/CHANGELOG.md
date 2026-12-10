@@ -1,3 +1,9 @@
+## 1.6.2
+
+* `@Arg(required: true | false)` sets whether the variable is non-null
+  (`!`) in the operation, whatever the Dart type says. Leave it out to
+  follow the Dart type, as before.
+
 ## 1.6.1
 
 * `@Arg(ignore: true)` leaves a parameter out of the query or mutation.

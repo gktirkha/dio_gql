@@ -427,6 +427,7 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
             explicitType == null
                 ? null
                 : TypeHelper.withNullability(explicitType, p.type),
+            argReader?.peek('required')?.boolValue,
           ),
         );
       }
@@ -600,7 +601,13 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
       name: opName,
       variables: [
         for (final v in variables)
-          VariableNode(v.name, v.type ?? types.parameterType(v.param)),
+          VariableNode(
+            v.name,
+            TypeHelper.withRequired(
+              v.type ?? types.parameterType(v.param),
+              v.required,
+            ),
+          ),
       ],
       root: root,
       fragments: ctx.fragments.values.toList(),
@@ -1054,12 +1061,23 @@ class GraphQLApiGenerator extends GeneratorForAnnotation<GraphQLApi> {
 enum _ResultKind { none, unwrap, response }
 
 class _Variable {
-  _Variable(this.name, this.argName, this.path, this.param, this.type);
+  _Variable(
+    this.name,
+    this.argName,
+    this.path,
+    this.param,
+    this.type,
+    this.required,
+  );
   final String name;
   final String argName;
   final String? path;
   final FormalParameterElement param;
   final String? type;
+
+  /// `@Arg(required:)`: forces the outer `!` on or off; null follows the
+  /// Dart type.
+  final bool? required;
 }
 
 class _Plan {
