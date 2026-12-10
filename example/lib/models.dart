@@ -71,3 +71,16 @@ abstract class Dashboard with _$Dashboard {
   factory Dashboard.fromJson(Map<String, dynamic> json) =>
       _$DashboardFromJson(json);
 }
+
+/// What [UserApi.renameAndDeletePost] returns: two mutations in one
+/// request, which the server runs one after the other.
+@freezed
+abstract class RenameAndDelete with _$RenameAndDelete {
+  const factory RenameAndDelete({
+    required User updateUser,
+    required bool deletePost,
+  }) = _RenameAndDelete;
+
+  factory RenameAndDelete.fromJson(Map<String, dynamic> json) =>
+      _$RenameAndDeleteFromJson(json);
+}

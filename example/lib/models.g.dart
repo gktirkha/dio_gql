@@ -87,3 +87,15 @@ _Dashboard _$DashboardFromJson(Map<String, dynamic> json) => _Dashboard(
 
 Map<String, dynamic> _$DashboardToJson(_Dashboard instance) =>
     <String, dynamic>{'user': instance.user, 'users': instance.users};
+
+_RenameAndDelete _$RenameAndDeleteFromJson(Map<String, dynamic> json) =>
+    _RenameAndDelete(
+      updateUser: User.fromJson(json['updateUser'] as Map<String, dynamic>),
+      deletePost: json['deletePost'] as bool,
+    );
+
+Map<String, dynamic> _$RenameAndDeleteToJson(_RenameAndDelete instance) =>
+    <String, dynamic>{
+      'updateUser': instance.updateUser,
+      'deletePost': instance.deletePost,
+    };

@@ -1158,4 +1158,295 @@ $UserCopyWith<$Res> get user {
 }
 }
 
+
+/// @nodoc
+mixin _$RenameAndDelete {
+
+ User get updateUser; bool get deletePost;
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$RenameAndDeleteCopyWith<RenameAndDelete> get copyWith => _$RenameAndDeleteCopyWithImpl<RenameAndDelete>(this as RenameAndDelete, _$identity);
+
+  /// Serializes this RenameAndDelete to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as RenameAndDelete;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RenameAndDelete&&(identical(other.updateUser, _this.updateUser) || other.updateUser == _this.updateUser)&&(identical(other.deletePost, _this.deletePost) || other.deletePost == _this.deletePost));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as RenameAndDelete;
+  return Object.hash(runtimeType,_this.updateUser,_this.deletePost);
+}
+
+@override
+String toString() {
+  final _this = this as RenameAndDelete;
+  return 'RenameAndDelete(updateUser: ${_this.updateUser}, deletePost: ${_this.deletePost})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $RenameAndDeleteCopyWith<$Res>  {
+  factory $RenameAndDeleteCopyWith(RenameAndDelete value, $Res Function(RenameAndDelete) _then) = _$RenameAndDeleteCopyWithImpl;
+@useResult
+$Res call({
+ User updateUser, bool deletePost
+});
+
+
+$UserCopyWith<$Res> get updateUser;
+
+}
+/// @nodoc
+class _$RenameAndDeleteCopyWithImpl<$Res>
+    implements $RenameAndDeleteCopyWith<$Res> {
+  _$RenameAndDeleteCopyWithImpl(this._self, this._then);
+
+  final RenameAndDelete _self;
+  final $Res Function(RenameAndDelete) _then;
+
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? updateUser = null,Object? deletePost = null,}) {
+  return _then(RenameAndDelete(
+updateUser: null == updateUser ? _self.updateUser : updateUser // ignore: cast_nullable_to_non_nullable
+as User,deletePost: null == deletePost ? _self.deletePost : deletePost // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UserCopyWith<$Res> get updateUser {
+  
+  return $UserCopyWith<$Res>(_self.updateUser, (value) {
+    return _then(_self.copyWith(updateUser: value));
+  });
+}
+}
+
+
+/// Adds pattern-matching-related methods to [RenameAndDelete].
+extension RenameAndDeletePatterns on RenameAndDelete {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>(TResult Function( _RenameAndDelete value)?  $default,{required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case _RenameAndDelete() when $default != null:
+return $default(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>(TResult Function( _RenameAndDelete value)  $default,){
+final _that = this;
+switch (_that) {
+case _RenameAndDelete():
+return $default(_that);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>(TResult? Function( _RenameAndDelete value)?  $default,){
+final _that = this;
+switch (_that) {
+case _RenameAndDelete() when $default != null:
+return $default(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( User updateUser,  bool deletePost)?  $default,{required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case _RenameAndDelete() when $default != null:
+return $default(_that.updateUser,_that.deletePost);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( User updateUser,  bool deletePost)  $default,) {final _that = this;
+switch (_that) {
+case _RenameAndDelete():
+return $default(_that.updateUser,_that.deletePost);case _:
+  throw StateError('Unexpected subclass');
+
+}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( User updateUser,  bool deletePost)?  $default,) {final _that = this;
+switch (_that) {
+case _RenameAndDelete() when $default != null:
+return $default(_that.updateUser,_that.deletePost);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class _RenameAndDelete implements RenameAndDelete {
+  const _RenameAndDelete({required this.updateUser, required this.deletePost});
+  factory _RenameAndDelete.fromJson(Map<String, dynamic> json) => _$RenameAndDeleteFromJson(json);
+
+@override final  User updateUser;
+@override final  bool deletePost;
+
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$RenameAndDeleteCopyWith<_RenameAndDelete> get copyWith => __$RenameAndDeleteCopyWithImpl<_RenameAndDelete>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$RenameAndDeleteToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RenameAndDelete&&(identical(other.updateUser, updateUser) || other.updateUser == updateUser)&&(identical(other.deletePost, deletePost) || other.deletePost == deletePost));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,updateUser,deletePost);
+}
+
+@override
+String toString() {
+    return 'RenameAndDelete(updateUser: $updateUser, deletePost: $deletePost)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$RenameAndDeleteCopyWith<$Res> implements $RenameAndDeleteCopyWith<$Res> {
+  factory _$RenameAndDeleteCopyWith(_RenameAndDelete value, $Res Function(_RenameAndDelete) _then) = __$RenameAndDeleteCopyWithImpl;
+@override @useResult
+$Res call({
+ User updateUser, bool deletePost
+});
+
+
+@override $UserCopyWith<$Res> get updateUser;
+
+}
+/// @nodoc
+class __$RenameAndDeleteCopyWithImpl<$Res>
+    implements _$RenameAndDeleteCopyWith<$Res> {
+  __$RenameAndDeleteCopyWithImpl(this._self, this._then);
+
+  final _RenameAndDelete _self;
+  final $Res Function(_RenameAndDelete) _then;
+
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? updateUser = null,Object? deletePost = null,}) {
+  return _then(_RenameAndDelete(
+updateUser: null == updateUser ? _self.updateUser : updateUser // ignore: cast_nullable_to_non_nullable
+as User,deletePost: null == deletePost ? _self.deletePost : deletePost // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+/// Create a copy of RenameAndDelete
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$UserCopyWith<$Res> get updateUser {
+  
+  return $UserCopyWith<$Res>(_self.updateUser, (value) {
+    return _then(_self.copyWith(updateUser: value));
+  });
+}
+}
+
 // dart format on

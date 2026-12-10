@@ -55,6 +55,16 @@ abstract class UserApi {
     @Arg(path: 'users') int? first,
   });
 
+  /// Two mutations in one request: `updateUser` then `deletePost`. Both
+  /// take an `id`, so `@Arg(path:, name: 'id')` gives each its own
+  /// variable.
+  @Mutation.roots()
+  Future<RenameAndDelete> renameAndDeletePost(
+    @Arg(path: 'updateUser', name: 'id', type: 'ID') String userId,
+    @Arg(path: 'updateUser') UpdateUserInput input,
+    @Arg(path: 'deletePost', name: 'id', type: 'ID') String postId,
+  );
+
   @Query.document(r'''
     query Me {
       me: viewer { id name role }

@@ -181,6 +181,24 @@ class _UserApi implements UserApi {
   }
 }''';
 
+  /// GraphQL document sent by [renameAndDeletePost].
+  static const String renameAndDeletePostDocument = r'''mutation RenameAndDeletePost($userId: ID!, $input: UpdateUserInput!, $postId: ID!) {
+  updateUser(id: $userId, input: $input) {
+    id
+    name
+    email
+    avatar_url
+    role
+    posts {
+      id
+      title
+      created_at
+      tags
+    }
+  }
+  deletePost(id: $postId)
+}''';
+
   /// GraphQL document sent by [me].
   static const String meDocument = r'''query Me {
   me: viewer { id name role }
@@ -432,6 +450,35 @@ fragment UserFields on User {
       errorLogger: errorLogger,
       operationName: 'Dashboard',
       operationType: 'query',
+    );
+  }
+
+  @override
+  Future<RenameAndDelete> renameAndDeletePost(
+    String userId,
+    UpdateUserInput input,
+    String postId,
+  ) async {
+    final _variables = <String, dynamic>{
+      'userId': userId,
+      'input': input.toJson(),
+      'postId': postId,
+    };
+    final _result = await GqlRuntime.execute(
+      _dio,
+      baseUrl: baseUrl,
+      document: renameAndDeletePostDocument,
+      operationName: 'RenameAndDeletePost',
+      operationType: 'mutation',
+      variables: _variables,
+    );
+    return _result.unwrap(
+      null,
+      (json) => RenameAndDelete.fromJson(json as Map<String, dynamic>),
+      nullable: false,
+      errorLogger: errorLogger,
+      operationName: 'RenameAndDeletePost',
+      operationType: 'mutation',
     );
   }
 

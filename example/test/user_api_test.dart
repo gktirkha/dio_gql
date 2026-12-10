@@ -93,6 +93,37 @@ query GetUser(\$id: ID!) {
     expect(query, contains(r'  users(first: $first) {'));
   });
 
+  test('@Mutation.roots runs several mutations in one request', () async {
+    adapter.body = {
+      'data': {'updateUser': _userJson, 'deletePost': true},
+    };
+    final result = await api.renameAndDeletePost(
+      '1',
+      const UpdateUserInput(name: 'Bea', role: Role.member),
+      'p1',
+    );
+
+    expect(result.updateUser.name, 'Ada');
+    expect(result.deletePost, isTrue);
+    final body = sentJson();
+    expect(body['operationName'], 'RenameAndDeletePost');
+    expect(body['variables'], {
+      'userId': '1',
+      'input': {'name': 'Bea', 'role': 'MEMBER'},
+      'postId': 'p1',
+    });
+    final query = body['query'] as String;
+    expect(
+      query,
+      startsWith(
+        r'mutation RenameAndDeletePost($userId: ID!, '
+        r'$input: UpdateUserInput!, $postId: ID!) {',
+      ),
+    );
+    expect(query, contains(r'  updateUser(id: $userId, input: $input) {'));
+    expect(query, contains('  deletePost(id: \$postId)\n}'));
+  });
+
   test('factory baseUrl overrides annotation baseUrl', () async {
     await UserApi(dio, baseUrl: 'https://other/gql').getUser('1');
     expect(adapter.requests.single.uri.toString(), 'https://other/gql');
